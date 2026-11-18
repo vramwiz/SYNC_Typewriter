@@ -1,0 +1,26 @@
+[
+  {
+    "Name": "key_01",
+    "Source": "Sounds/typewriter_key.mp3",
+    "SourceStartFrame": 2745,
+    "SampleRate": 44100,
+    "Frames": 4410,
+    "DurationSeconds": 0.1
+  },
+  {
+    "Name": "key_02",
+    "Source": "Sounds/typewriter_key.mp3",
+    "SourceStartFrame": 15212,
+    "SampleRate": 44100,
+    "Frames": 4410,
+    "DurationSeconds": 0.1
+  },
+  {
+    "Name": "carriage_return",
+    "Source": "Sounds/typewriter_return.mp3",
+    "SourceStartFrame": 12088,
+    "SampleRate": 44100,
+    "Frames": 22050,
+    "DurationSeconds": 0.5
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "Path": "MP3Decoder.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\MP3Decoder.pas",
+    "ReferenceSHA256": "C2F1D151C2ABEE7D2134265B971FDABE3BAE1D161DD66538B8BC68C150C0AB7D",
+    "SHA256": "93D73C206E7429A65033C2CEA29283BF8623CE0815F3FC399955567933CFF086",
+    "Equal": false
+  },
+  {
+    "Path": "Core\\MP3BitStream.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\Core\\MP3BitStream.pas",
+    "ReferenceSHA256": "64D73CB69AB483651C08FD784F2E89743FF118557B20B32AA44ED86ED7CAEC29",
+    "SHA256": "64D73CB69AB483651C08FD784F2E89743FF118557B20B32AA44ED86ED7CAEC29",
+    "Equal": true
+  },
+  {
+    "Path": "Core\\MP3Frame.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\Core\\MP3Frame.pas",
+    "ReferenceSHA256": "35016EF5335FE9AA69B537C44024E40DAF8C93BECD62110AFA6B06618EA5234E",
+    "SHA256": "35016EF5335FE9AA69B537C44024E40DAF8C93BECD62110AFA6B06618EA5234E",
+    "Equal": true
+  },
+  {
+    "Path": "Core\\MP3Huffman.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\Core\\MP3Huffman.pas",
+    "ReferenceSHA256": "2F2D3093E9D257A393AD3445FDD9793D3ADC932D60F4EB21478D7FB7EC56B139",
+    "SHA256": "2F2D3093E9D257A393AD3445FDD9793D3ADC932D60F4EB21478D7FB7EC56B139",
+    "Equal": true
+  },
+  {
+    "Path": "Core\\MP3Layer3.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\Core\\MP3Layer3.pas",
+    "ReferenceSHA256": "E9B66E2C00CD334E4E83FE1A61FF1147C0215186E8741DB9867C99E572B799C6",
+    "SHA256": "48DBFCEAFD34760A6180A97AEDE9823528B27D97CADC2E4AC120F10E61C4279E",
+    "Equal": false
+  },
+  {
+    "Path": "Core\\MP3ScaleFactors.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\Core\\MP3ScaleFactors.pas",
+    "ReferenceSHA256": "059A6FDDE41B6FCD7B5AA997C651541B7DFEB8CD8018DE859886C83CCB13271E",
+    "SHA256": "2DBA9AD991760C9E3A98AE262E59A343249F0BA41E71CE20D29A47C0870016DB",
+    "Equal": false
+  },
+  {
+    "Path": "Core\\MP3Types.pas",
+    "ReferencePath": "D:\\DelphiProg\\MyApp\\SYNC_RhythmShooter\\Source\\Shared\\Audio\\MP3Decoder\\Core\\MP3Types.pas",
+    "ReferenceSHA256": "18C1200FC5BDEACBE8CA78A134F4309D11BF4A80153EC6908DB46D780576C8CA",
+    "SHA256": "18C1200FC5BDEACBE8CA78A134F4309D11BF4A80153EC6908DB46D780576C8CA",
+    "Equal": true
+  }
+]
