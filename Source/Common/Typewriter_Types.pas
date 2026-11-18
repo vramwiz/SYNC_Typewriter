@@ -16,7 +16,8 @@ const
 type
   TDisplayMode = (dmText, dmMachine);
   TStrikeMode = (smNone, smSimple);
-  TCompletionMode = (cmSmooth, cmFromFront, cmFromBack, cmMove);
+  TCompletionMode = (cmSmooth, cmFromFront, cmFromBack, cmMove,
+    cmCut, cmFade, cmBounce, cmPaperFeed, cmCenterReveal, cmFocus);
   TFlyDirection = (fdRight, fdLeft, fdTop, fdBottom);
   TRubyAlignment = (raNatural, raEdges, raParentCenters);
   TFontSettings = record

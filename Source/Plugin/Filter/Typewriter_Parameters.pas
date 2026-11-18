@@ -26,7 +26,7 @@ var
   CompletionItem,DirectionItem,RubyAlignItem: TFILTER_ITEM_SELECT;
   ModeOptions: array[0..2] of TFILTER_ITEM_SELECT_ITEM;
   StrikeOptions: array[0..2] of TFILTER_ITEM_SELECT_ITEM;
-  CompletionOptions: array[0..4] of TFILTER_ITEM_SELECT_ITEM;
+  CompletionOptions: array[0..10] of TFILTER_ITEM_SELECT_ITEM;
   DirectionOptions: array[0..4] of TFILTER_ITEM_SELECT_ITEM;
   RubyAlignOptions: array[0..3] of TFILTER_ITEM_SELECT_ITEM;
   FollowItem, SoundItem: TFILTER_ITEM_CHECK;
@@ -56,7 +56,7 @@ begin
   Result.Volume:=SafeNumber(Tracks[10].Value,50,0,100);
   Result.Follow:=FollowItem.Value<>0; Result.Sound:=SoundItem.Value<>0;
   Result.R:=ColorItem.R; Result.G:=ColorItem.G; Result.B:=ColorItem.B;
-  Result.Completion:=TCompletionMode(EnsureRange(CompletionItem.Value,0,3));
+  Result.Completion:=TCompletionMode(EnsureRange(CompletionItem.Value,0,9));
   Result.FlyDirection:=TFlyDirection(EnsureRange(DirectionItem.Value,0,3));
   Result.FlyStartRatio:=SafeNumber(FlyRatioItem.Value,4,1,10);
   Result.StartX:=SafeNumber(StartXItem.Value,0,-16384,16384);
@@ -120,6 +120,12 @@ begin
   CompletionOptions[1].Name:='手前から'; CompletionOptions[1].Value:=1;
   CompletionOptions[2].Name:='奥から'; CompletionOptions[2].Value:=2;
   CompletionOptions[3].Name:='移動'; CompletionOptions[3].Value:=3;
+  CompletionOptions[4].Name:='瞬間切替'; CompletionOptions[4].Value:=4;
+  CompletionOptions[5].Name:='フェード'; CompletionOptions[5].Value:=5;
+  CompletionOptions[6].Name:='反動'; CompletionOptions[6].Value:=6;
+  CompletionOptions[7].Name:='紙送り'; CompletionOptions[7].Value:=7;
+  CompletionOptions[8].Name:='中央から開く'; CompletionOptions[8].Value:=8;
+  CompletionOptions[9].Name:='ピント合わせ'; CompletionOptions[9].Value:=9;
   AddSelect(CompletionItem,'完成時演出',0,@CompletionOptions[0]);
   DirectionOptions[0].Name:='右から'; DirectionOptions[0].Value:=0;
   DirectionOptions[1].Name:='左から'; DirectionOptions[1].Value:=1;

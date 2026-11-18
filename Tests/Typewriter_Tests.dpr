@@ -10,6 +10,7 @@ uses System.SysUtils, System.Classes, System.Math, System.Types, System.IOUtils,
   AviUtl2FilterTypes in '..\Source\Lib\AviUtl2FilterTypes.pas',
   Typewriter_Types in '..\Source\Common\Typewriter_Types.pas',
   Typewriter_Camera in '..\Source\Common\Typewriter_Camera.pas',
+  Typewriter_Effects in '..\Source\Common\Typewriter_Effects.pas',
   Typewriter_Text in '..\Source\Common\Typewriter_Text.pas',
   Typewriter_Fonts in '..\Source\Common\Typewriter_Fonts.pas',
   Typewriter_Layout in '..\Source\Common\Typewriter_Layout.pas',
@@ -38,7 +39,7 @@ type
   PRubyOptions = ^TRubyOptions;
   TRubyOptions = array[0..3] of TFILTER_ITEM_SELECT_ITEM;
   PCompletionOptions = ^TCompletionOptions;
-  TCompletionOptions = array[0..4] of TFILTER_ITEM_SELECT_ITEM;
+  TCompletionOptions = array[0..10] of TFILTER_ITEM_SELECT_ITEM;
   PHideRule = ^TFILTER_ITEM_HIDE_RULE;
 
 const
@@ -223,7 +224,14 @@ begin
     (PCompletionOptions(CompletionItem^.List)^[2].Value=2) and
     (string(PCompletionOptions(CompletionItem^.List)^[3].Name)='移動') and
     (PCompletionOptions(CompletionItem^.List)^[3].Value=3) and
-    (PCompletionOptions(CompletionItem^.List)^[4].Name=nil),'Four completion choices with saved mode value');
+    (string(PCompletionOptions(CompletionItem^.List)^[4].Name)='瞬間切替') and
+    (string(PCompletionOptions(CompletionItem^.List)^[5].Name)='フェード') and
+    (string(PCompletionOptions(CompletionItem^.List)^[6].Name)='反動') and
+    (string(PCompletionOptions(CompletionItem^.List)^[7].Name)='紙送り') and
+    (string(PCompletionOptions(CompletionItem^.List)^[8].Name)='中央から開く') and
+    (string(PCompletionOptions(CompletionItem^.List)^[9].Name)='ピント合わせ') and
+    (PCompletionOptions(CompletionItem^.List)^[10].Name=nil),'Ten completion choices with saved mode value');
+  for I:=0 to 9 do Check(PCompletionOptions(CompletionItem^.List)^[I].Value=I,'Completion values are stable');
   Check((StartXItem<>nil) and (StartYItem<>nil),'Start position controls');
   Check((StartXItem^.Value=0) and (StartYItem^.Value=600) and
     (StartXItem^.S=-16384) and (StartXItem^.E=16384) and (StartXItem^.Step=0.1) and
@@ -643,6 +651,113 @@ begin
   end;
 end;
 
+procedure TestEffectMath;
+var A,B,C,Input,ScratchA,ScratchB: TTypewriterPixels; P: TPIXEL_RGBA;
+  I,X,Y: Integer; R: TRect; V,Again: TTypewriterView; Phase: TEffectPhase;
+begin
+  SetLength(A,64); SetLength(B,64);
+  P.R:=255; P.G:=0; P.B:=0; P.A:=128;
+  for I:=0 to 63 do A[I]:=P;
+  P.R:=0; P.B:=255; for I:=0 to 63 do B[I]:=P;
+  MixLayers(A,B,0.5,C);
+  Check((C[0].A=128) and (C[0].R=128) and (C[0].B=128),'Crossfade uses premultiplied interpolation without double opacity');
+  Input:=Copy(A); FillChar(B[0],Length(B)*4,0); CompositeLayer(B,Input);
+  Check(Same(A,Input),'Transparent effect leaves original input untouched');
+  for I:=0 to 63 do begin A[I].R:=255; A[I].G:=255; A[I].B:=255; A[I].A:=255 end;
+  B:=Copy(A); RevealCenter(B,8,8,4,0); Check(Coverage(B)=0,'Reveal starts fully hidden');
+  B:=Copy(A); RevealCenter(B,8,8,4,0.5); Check(Coverage(B)=32,'Reveal opens central half of image');
+  for Y:=0 to 7 do for X:=0 to 7 do Check(B[Y*8+X].A=B[Y*8+7-X].A,'Reveal grows symmetrically');
+  RevealCenter(A,8,8,4,1); Check(Coverage(A)=64,'Reveal ends fully visible');
+  B:=Copy(A); ClipBelow(B,8,8,4.25);
+  Check((B[3*8].A=255) and (B[4*8].A=64) and (B[5*8].A=0),'Paper mask supports fractional scanline');
+  SetLength(A,81); FillChar(A[0],Length(A)*4,0);
+  for I:=0 to 80 do A[I].G:=255; A[40].R:=255; A[40].B:=255; A[40].A:=255;
+  B:=Copy(A); BlurLayer(B,9,9,0,ScratchA,ScratchB); Check(Same(A,B),'Zero blur is exact');
+  BlurLayer(B,9,9,0.75,ScratchA,ScratchB); R:=AlphaBounds(B,9,9);
+  Check((R.Width>1) and (R.Height>1),'Blur spreads alpha around glyph');
+  for P in B do if P.A>0 then Check((P.R=255) and (P.G=255) and (P.B=255),'Transparent RGB cannot tint blur');
+  C:=Copy(A); BlurLayer(C,9,9,0.75,ScratchA,ScratchB); Check(Same(B,C),'Blur is deterministic with reused scratch buffers');
+  C:=Copy(A); BlurLayer(C,9,9,0.5,ScratchA,ScratchB); Check(not Same(B,C),'Fractional blur radius changes continuously');
+  for I:=0 to 120 do
+  begin
+    V:=BounceView(I/100,100,1,PointF(301.5,98.25));
+    Check((V.Scale>=0.82-1E-9) and (V.Scale<=1.08+1E-9),'Bounce has bounded gentle overshoot');
+    Check((Abs(301.5*V.Scale+V.OffsetX)<1E-7) and (Abs(98.25*V.Scale+V.OffsetY)<1E-7),'Bounce keeps paragraph center fixed');
+  end;
+  V:=BounceView(0.6,100,1,PointF(0,0)); Check(Abs(V.Scale-1.08)<1E-9,'Bounce overshoots completion scale');
+  V:=BounceView(1,100,1,PointF(0,0)); Check(V.Scale=1,'Bounce exact final scale');
+  Again:=BounceView(0.37,100,1,PointF(20,30)); BounceView(0.9,100,1,PointF(20,30));
+  V:=BounceView(0.37,100,1,PointF(20,30)); Check(CompareMem(@Again,@V,SizeOf(V)),'Bounce reverse seek');
+  Phase:=EffectPhase(0.5,1,0.8); Check((Phase.Linear=0.5) and (Phase.Progress=0.5),'Effect midpoint');
+  Phase:=EffectPhase(0,0,0.8); Check((Phase.Duration=0.8) and (Phase.Progress=0),'Automatic effect duration');
+end;
+
+procedure TestAdoptedEffects;
+var S: TTypewriterSettings; Mode: TCompletionMode; Display: TDisplayMode;
+  Timeline: TTypewriterTimeline; DoneTime,Time: Double; I,J,BodyPixels,PreviousCoverage: Integer;
+  A,B,FinalFrame,BeforeFrame,FirstFrame,EmptyFrame,InputCopy: TTypewriterPixels;
+  Sound: TSamples; Bounds,FinalBounds: TRect;
+begin
+  for Mode:=cmCut to cmFocus do for Display:=Low(Display) to High(Display) do
+  begin
+    S:=DefaultTypewriterSettings; S.Text:='[一文字](ひともじ)'+sLineBreak+'海(うみ)';
+    S.Font.Size:=48; S.Ruby.Font.Size:=20; S.Display:=Display; S.FinalScale:=70; S.PrintScale:=350;
+    S.X:=40; S.Y:=-15; S.Transition:=1; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+    if Display=dmMachine then begin S.R:=30; S.G:=30; S.B:=30 end;
+    Timeline:=TTypewriterTimeline.Create;
+    try Timeline.Configure(S); DoneTime:=Timeline.Duration finally Timeline.Free end;
+    Configure(S); FinalFrame:=Render(20); BeforeFrame:=Render(DoneTime-1E-7); Sound:=RenderAudio(0,48000);
+    S.Completion:=Mode; Configure(S);
+    Check(Same(BeforeFrame,Render(DoneTime-1E-7)),'Adopted effects leave typing unchanged');
+    Check(Same(FinalFrame,Render(20)),'Adopted effects reach exact existing final frame');
+    Check(SameAudio(Sound,RenderAudio(0,48000)),'Adopted effects preserve print sound timing');
+    PreviousCoverage:=0;
+    for I:=0 to 4 do
+    begin
+      Time:=DoneTime+I/4; A:=Render(Time);
+      SavePNG(A,Obj.Width,Obj.Height,Format('adopted_%d_%d_%d.png',[Ord(Mode),Ord(Display),I]));
+      if I=0 then FirstFrame:=Copy(A);
+      if Mode=cmCut then Check(Same(A,FinalFrame),'Cut switches immediately even with manual duration');
+      if (Mode=cmCenterReveal) then
+      begin Check(Coverage(A)>=PreviousCoverage,'Center reveal visibility grows monotonically'); PreviousCoverage:=Coverage(A) end;
+    end;
+    case Mode of
+      cmFade: Check(Same(FirstFrame,BeforeFrame),'Fade starts from frozen typing image');
+      cmPaperFeed:
+        if Display=dmText then Check(Coverage(FirstFrame)=0,'Paper starts below feed opening')
+        else
+        begin
+          BodyPixels:=0;
+          for J:=Obj.Height*2 div 3*Obj.Width to High(FinalFrame) do
+            if (FinalFrame[J].A>0) and (FinalFrame[J].R<>FinalFrame[J].G) then
+            begin Inc(BodyPixels); Check(CompareMem(@FirstFrame[J],@FinalFrame[J],4),'Paper feed keeps machine fixed') end;
+          Check(BodyPixels>50,'Machine feed fixed-body region checked');
+        end;
+      cmCenterReveal: Check(Coverage(FirstFrame)=0,'Center opening begins hidden');
+      cmFocus:
+        begin
+          Bounds:=AlphaBounds(FirstFrame,Obj.Width,Obj.Height); FinalBounds:=AlphaBounds(FinalFrame,Obj.Width,Obj.Height);
+          Check((Bounds.Width>FinalBounds.Width) or (Bounds.Height>FinalBounds.Height),'Focus starts visibly blurred');
+        end;
+    end;
+    Time:=DoneTime+0.35; A:=Render(Time); Render(20); Check(Same(A,Render(Time)),'Adopted effect reverse seek');
+    S.StartX:=-1000; S.StartY:=900; S.FlyStartRatio:=9; Configure(S);
+    Check(Same(A,Render(Time)),'Adopted effects do not inherit unrelated start coordinates or zoom');
+    SetLength(HostInput,Obj.Width*Obj.Height);
+    for J:=0 to High(HostInput) do
+    begin HostInput[J].R:=J mod 251; HostInput[J].G:=(J div 251) mod 251; HostInput[J].B:=93; HostInput[J].A:=255 end;
+    InputCopy:=Copy(HostInput); B:=Render(Time);
+    Check(Same(InputCopy,HostInput),'Adopted effects never modify host input');
+    for J:=0 to High(A) do
+      if A[J].A=0 then Check(CompareMem(@B[J],@HostInput[J],4),'Effect does not fade blur or clip background');
+    S.Transparency:=100; Configure(S); Check(Same(HostInput,Render(Time)),'Effect transparency keeps background intact');
+    S.Transparency:=0; Configure(S); B:=Render(20); S.Completion:=cmCut; Configure(S);
+    Check(Same(B,Render(20)),'Final composition over opaque input is exact');
+    HostInput:=nil; S.Text:=''; S.Display:=dmText; S.Completion:=Mode; Configure(S); EmptyFrame:=Render(0);
+    Check(Coverage(EmptyFrame)=0,'Empty text remains empty in adopted effect');
+  end;
+end;
+
 procedure TestRubyVideoAndAudio;
 var S,Reference: TTypewriterSettings; A,B,FinalFrame: TTypewriterPixels; AudioA,AudioB: TSamples;
   Direction: TFlyDirection; Display: TDisplayMode; Timeline: TTypewriterTimeline;
@@ -1014,7 +1129,8 @@ begin
 end;
 
 procedure MakeDemo;
-var S: TTypewriterSettings; I: Integer; A: TSamples; Folder: string;
+const Prefixes: array[cmCut..cmFocus] of string=('cut','fade','bounce','paper','reveal','focus');
+var S: TTypewriterSettings; I: Integer; Mode: TCompletionMode; A: TSamples; Folder: string;
 begin
   Folder:=OutputDirectory; OutputDirectory:=TPath.Combine(Folder,'Frames'); ForceDirectories(OutputDirectory);
   try
@@ -1030,6 +1146,11 @@ begin
     for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('back_%.3d.png',[I]));
     S.Completion:=cmMove; Configure(S);
     for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('move_%.3d.png',[I]));
+    for Mode:=cmCut to cmFocus do
+    begin
+      S.Completion:=Mode; Configure(S);
+      for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('%s_%.3d.png',[Prefixes[Mode],I]));
+    end;
     S.Completion:=cmSmooth;
     S.Display:=dmMachine; S.PrintScale:=70; S.FinalScale:=70;
     S.R:=32; S.G:=30; S.B:=28; Configure(S);
@@ -1053,7 +1174,7 @@ begin
     Check(Required=2011600,'Minimum host version'); Check(Init(2011500)=0,'Version gate'); Check(Init(2011600)=1,'Initialize');
     Table:=GetTable; Check(Table<>nil,'Filter table'); Check(Table^.Flag=27,'Video/audio/filter/userdata flags');
     Check((string(Table^.Name)='タイプライター演出') and (string(Table^.Label_)='SYNC'),'Plugin name/group');
-    Bind; TestTimeline; TestCompletionCamera; TestRubySyntax; TestRubyLayout; TestRubyPlacementRanges; TestCenterZoomCamera; TestMoveCamera; TestMP3Sources(Module);
+    Bind; TestTimeline; TestCompletionCamera; TestRubySyntax; TestRubyLayout; TestRubyPlacementRanges; TestCenterZoomCamera; TestMoveCamera; TestEffectMath; TestMP3Sources(Module);
     FillChar(Video,SizeOf(Video),0); FillChar(Audio,SizeOf(Audio),0); FillChar(Obj,SizeOf(Obj),0);
     FillChar(AudioObj,SizeOf(AudioObj),0); FillChar(Scene,SizeOf(Scene),0);
     Scene.Rate:=30; Scene.Scale:=1; Scene.SampleRate:=48000; SizeFrame(1280,720);
@@ -1062,7 +1183,7 @@ begin
     Audio.Scene:=@Scene; Audio.Object_:=@AudioObj; Audio.GetSampleData:=GetSamples; Audio.SetSampleData:=SetSamples;
     AudioObj.ChannelNum:=2; Audio.UserData:=Video.UserData;
     try
-      TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestRubyPlacementVideo; TestAdditionalCompletionVideo; TestConcurrent; TestFontUI;
+      TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestRubyPlacementVideo; TestAdditionalCompletionVideo; TestAdoptedEffects; TestConcurrent; TestFontUI;
       OriginalUserData:=Video.UserData; Video.UserData:=Table^.Func_Create(2);
       try Check(Same(Render(10),Render(10)),'Second instance') finally Table^.Func_Destroy(2,Video.UserData); Video.UserData:=OriginalUserData end;
       if (ParamCount>=3) and (ParamStr(3)='--demo') then MakeDemo;

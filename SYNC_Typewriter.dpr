@@ -23,6 +23,7 @@ uses
   Typewriter_Camera in 'Source\Common\Typewriter_Camera.pas',
   Typewriter_Fonts in 'Source\Common\Typewriter_Fonts.pas',
   Typewriter_Drawing in 'Source\Common\Typewriter_Drawing.pas',
+  Typewriter_Effects in 'Source\Common\Typewriter_Effects.pas',
   Typewriter_Renderer in 'Source\Common\Typewriter_Renderer.pas',
   Typewriter_SoundBank in 'Source\Common\Typewriter_SoundBank.pas',
   Typewriter_Audio in 'Source\Common\Typewriter_Audio.pas',

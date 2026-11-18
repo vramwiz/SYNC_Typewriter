@@ -8,7 +8,7 @@
 interface
 
 uses System.Types, Typewriter_Types, Typewriter_Timeline, Typewriter_Fonts, Typewriter_Drawing,
-  Typewriter_Layout;
+  Typewriter_Layout, Typewriter_Camera;
 
 type
   TPlacedElement = Typewriter_Layout.TPlacedElement;
@@ -21,9 +21,13 @@ type
     FPlaced,FRubies: TArray<TPlacedElement>;
     FBounds: TRectF;
     FWidth,FHeight: Integer;
+    FLayerA,FLayerB,FScratchA,FScratchB: TTypewriterPixels;
     procedure DrawGlyph(const P: TPlacedElement; Index: Integer; Age: Double; const S: TTypewriterSettings);
     procedure DrawMachine(const Focus: TPointF; Age: Double; Index: Integer; const S: TTypewriterSettings);
     function FocusAt(Time: Double; Last: Integer; ForCamera: Boolean=False): TPointF;
+    procedure DrawScene(var Output: TTypewriterPixels; Time: Double; Last: Integer;
+      const Focus: TPointF; const View: TTypewriterView; const S: TTypewriterSettings;
+      Content: Boolean=True; Body: Boolean=True);
   public
     constructor Create;
     destructor Destroy; override;
@@ -39,7 +43,7 @@ type
 
 implementation
 
-uses System.SysUtils, System.Math, AviUtl2FilterTypes, Typewriter_Camera;
+uses System.SysUtils, System.Math, AviUtl2FilterTypes, Typewriter_Effects;
 
 constructor TTypewriterRenderer.Create;
 begin
@@ -162,11 +166,57 @@ begin
     FCanvas.Line(CX+Col*U*0.18,CY+U*1.2,CX+Col*U*0.055,CY+U*0.68,U*0.022,Ink(136,144,141));
 end;
 
+procedure TTypewriterRenderer.DrawScene(var Output: TTypewriterPixels; Time: Double; Last: Integer;
+  const Focus: TPointF; const View: TTypewriterView; const S: TTypewriterSettings;
+  Content,Body: Boolean);
+var I,Latest: Integer; Age,EventAge,Margin: Double; RubyStyle: TTypewriterSettings;
+begin
+  if View.Scale<=0 then Exit;
+  FCanvas.Bind(Output,FWidth,FHeight,View.Scale,FWidth/2+S.X+View.OffsetX,
+    FHeight/2+S.Y+View.OffsetY,1-S.Transparency/100);
+  try
+    Latest:=Last; while (Latest>=0) and FTimeline.Events[Latest].Newline do Dec(Latest);
+    Age:=100; if Latest>=0 then Age:=Time-FTimeline.Events[Latest].EndTime;
+    if Content and (S.Display=dmMachine) then
+    begin
+      Margin:=S.Font.Size*0.8;
+      FCanvas.RoundRect(FBounds.Left-Margin+3,FBounds.Top-Margin+4,FBounds.Right+Margin+3,
+        FBounds.Bottom+Margin+4,3,Ink(0,0,0,35),Ink(0,0,0,35));
+      FCanvas.RoundRect(FBounds.Left-Margin,FBounds.Top-Margin,FBounds.Right+Margin,
+        FBounds.Bottom+Margin,2,Ink(248,243,224),Ink(232,225,201));
+    end;
+    if Content then
+    begin
+      for I:=0 to Last do
+      begin
+        if FTimeline.Events[I].Newline then Continue;
+        EventAge:=Time-FTimeline.Events[I].EndTime;
+        DrawGlyph(FPlaced[I],FTimeline.Events[I].CharacterIndex,EventAge,S);
+      end;
+      RubyStyle:=S; RubyStyle.Font:=S.Ruby.Font; RubyStyle.Strike:=smNone;
+      RubyStyle.Wear:=S.Wear*0.25; RubyStyle.Misalignment:=S.Misalignment*0.25;
+      for I:=0 to High(FRubies) do
+        if FRubies[I].EventIndex<=Last then DrawGlyph(FRubies[I],I+32768,100,RubyStyle);
+    end;
+    if Body and (S.Display=dmMachine) then
+    begin
+      I:=0; if Latest>=0 then I:=FTimeline.Events[Latest].CharacterIndex;
+      DrawMachine(Focus,Age,I,S);
+    end;
+  finally FCanvas.Unbind end;
+end;
+
 procedure TTypewriterRenderer.Render(const Input: TTypewriterPixels; Width,Height: Integer;
   Time: Double; const S: TTypewriterSettings; var Output: TTypewriterPixels);
-var Last,I,Latest,BeforeLast: Integer; Focus,Camera,Center,StartFocus: TPointF;
-  Age,EventAge,Margin,BeforeTime,Elapsed: Double;
-  View: TTypewriterView; RubyStyle: TTypewriterSettings;
+var Last,BeforeLast: Integer; Focus,Camera,Center,StartFocus: TPointF;
+  BeforeTime,Elapsed,Margin,Distance,ClipY,DefaultSeconds: Double;
+  View,FinalView,StartView: TTypewriterView; Phase: TEffectPhase;
+  procedure Layer(var Target: TTypewriterPixels; AtTime: Double; AtLast: Integer;
+    const AtFocus: TPointF; const AtView: TTypewriterView; Content: Boolean=True; Body: Boolean=True);
+  begin
+    SetLength(Target,Width*Height); FillChar(Target[0],Length(Target)*4,0);
+    DrawScene(Target,AtTime,AtLast,AtFocus,AtView,S,Content,Body);
+  end;
 begin
   if (Width<=0) or (Height<=0) or (Int64(Width)*Height>TW_MAX_PIXELS) then
     raise ERangeError.Create('画像サイズが範囲外です。');
@@ -181,49 +231,71 @@ begin
   View.OffsetX:=-Camera.X*View.Scale; View.OffsetY:=-Camera.Y*View.Scale;
   if Time>=FTimeline.Duration then
   begin
-    // 最後の文字が現れる瞬間にも、直前のカメラ位置を維持してから引く。
     BeforeTime:=FTimeline.Duration-1E-7; BeforeLast:=FTimeline.LastCompleted(BeforeTime);
     StartFocus:=FocusAt(BeforeTime,BeforeLast); Camera:=Center;
     if S.Follow then Camera:=FocusAt(BeforeTime,BeforeLast,True);
     Elapsed:=Time-FTimeline.Duration;
+    FinalView:=CenterZoomView(0,S.FinalScale,0,1,Center);
     case S.Completion of
       cmFromFront: View:=CenterZoomView(Elapsed,S.FinalScale,S.Transition,S.FlyStartRatio,Center);
       cmFromBack: View:=CenterZoomView(Elapsed,S.FinalScale,S.Transition,S.FlyStartRatio,Center,True);
       cmMove: View:=MoveView(Elapsed,S.FinalScale,S.Transition,S.StartX,S.StartY,Center,Width,Height);
+      cmCut: View:=FinalView;
+      cmBounce: View:=BounceView(Elapsed,S.FinalScale,S.Transition,Center);
+      cmFade,cmPaperFeed,cmCenterReveal,cmFocus:
+        begin
+          View:=FinalView; DefaultSeconds:=1;
+          if S.Completion=cmFade then DefaultSeconds:=0.8;
+          if S.Completion=cmCenterReveal then DefaultSeconds:=0.85;
+          Phase:=EffectPhase(Elapsed,S.Transition,DefaultSeconds);
+          // 完成後は通常の描画経路へ戻し、入力映像のある場合も最終画素を一致させる。
+          if Phase.Linear<1 then
+          begin
+            case S.Completion of
+              cmFade:
+                begin
+                  StartView:=Default(TTypewriterView); StartView.Scale:=S.PrintScale/100;
+                  StartView.OffsetX:=-Camera.X*StartView.Scale; StartView.OffsetY:=-Camera.Y*StartView.Scale;
+                  if Phase.Progress=0 then DrawScene(Output,BeforeTime,BeforeLast,StartFocus,StartView,S)
+                  else
+                  begin
+                    Layer(FLayerA,BeforeTime,BeforeLast,StartFocus,StartView);
+                    Layer(FLayerB,Time,Last,Focus,FinalView);
+                    MixLayers(FLayerA,FLayerB,Phase.Progress,FScratchA); CompositeLayer(FScratchA,Output);
+                  end;
+                end;
+              cmPaperFeed:
+                begin
+                  Margin:=Max(3,S.Font.Size*0.05*View.Scale);
+                  if S.Display=dmMachine then Margin:=(S.Font.Size*0.8+5)*View.Scale;
+                  Distance:=Max(32,FBounds.Height*View.Scale+2*Margin+24);
+                  View.OffsetY:=View.OffsetY+Distance*(1-Phase.Progress);
+                  Layer(FLayerA,Time,Last,Focus,View,True,False);
+                  ClipY:=Height/2+S.Y+FinalView.OffsetY+FBounds.Bottom*FinalView.Scale+Margin;
+                  ClipBelow(FLayerA,Width,Height,ClipY); CompositeLayer(FLayerA,Output);
+                  DrawScene(Output,Time,Last,Focus,FinalView,S,False,True);
+                end;
+              cmCenterReveal:
+                begin
+                  Layer(FLayerA,Time,Last,Focus,FinalView);
+                  RevealCenter(FLayerA,Width,Height,Width/2+S.X,Phase.Progress);
+                  CompositeLayer(FLayerA,Output);
+                end;
+              cmFocus:
+                begin
+                  Layer(FLayerA,Time,Last,Focus,FinalView);
+                  BlurLayer(FLayerA,Width,Height,8*(1-Phase.Progress),FScratchA,FScratchB);
+                  CompositeLayer(FLayerA,Output);
+                end;
+            end;
+            Exit;
+          end;
+        end;
     else View:=CompletionView(Elapsed,S.PrintScale,S.FinalScale,S.Transition,Camera,Center,Width,Height) end;
     if S.Follow and (S.Completion=cmSmooth) then Focus:=PointF(StartFocus.X+(Focus.X-StartFocus.X)*View.Progress,
       StartFocus.Y+(Focus.Y-StartFocus.Y)*View.Progress);
   end;
-  if View.Scale<=0 then Exit;
-  FCanvas.Bind(Output,Width,Height,View.Scale,Width/2+S.X+View.OffsetX,
-    Height/2+S.Y+View.OffsetY,1-S.Transparency/100);
-  try
-    Latest:=Last; while (Latest>=0) and FTimeline.Events[Latest].Newline do Dec(Latest);
-    Age:=100; if Latest>=0 then Age:=Time-FTimeline.Events[Latest].EndTime;
-    if S.Display=dmMachine then
-    begin
-      Margin:=S.Font.Size*0.8;
-      FCanvas.RoundRect(FBounds.Left-Margin+3,FBounds.Top-Margin+4,FBounds.Right+Margin+3,
-        FBounds.Bottom+Margin+4,3,Ink(0,0,0,35),Ink(0,0,0,35));
-      FCanvas.RoundRect(FBounds.Left-Margin,FBounds.Top-Margin,FBounds.Right+Margin,
-        FBounds.Bottom+Margin,2,Ink(248,243,224),Ink(232,225,201));
-    end;
-    for I:=0 to Last do
-    begin
-      if FTimeline.Events[I].Newline then Continue;
-      EventAge:=Time-FTimeline.Events[I].EndTime;
-      DrawGlyph(FPlaced[I],FTimeline.Events[I].CharacterIndex,EventAge,S);
-    end;
-    RubyStyle:=S; RubyStyle.Font:=S.Ruby.Font; RubyStyle.Strike:=smNone;
-    RubyStyle.Wear:=S.Wear*0.25; RubyStyle.Misalignment:=S.Misalignment*0.25;
-    for I:=0 to High(FRubies) do
-      if FRubies[I].EventIndex<=Last then DrawGlyph(FRubies[I],I+32768,100,RubyStyle);
-    if S.Display=dmMachine then
-    begin
-      I:=0; if Latest>=0 then I:=FTimeline.Events[Latest].CharacterIndex;
-      DrawMachine(Focus,Age,I,S);
-    end;
-  finally FCanvas.Unbind end;
+  DrawScene(Output,Time,Last,Focus,View,S);
 end;
 
 end.

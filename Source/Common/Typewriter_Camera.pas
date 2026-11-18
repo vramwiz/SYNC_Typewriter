@@ -13,6 +13,12 @@ type
   TTypewriterView = record
     Scale, OffsetX, OffsetY, Duration, Progress: Double;
   end;
+  TEffectPhase = record
+    Duration,Linear,Progress: Double;
+  end;
+
+function EffectPhase(Elapsed,ManualSeconds,DefaultSeconds: Double): TEffectPhase;
+function BounceView(Elapsed,FinalPercent,ManualSeconds: Double; const Center: TPointF): TTypewriterView;
 
 // 倍率は百分率。ManualSeconds=0は倍率差・画面内移動量に応じた自動時間。
 function CompletionView(Elapsed, PrintPercent, FinalPercent, ManualSeconds: Double;
@@ -27,6 +33,29 @@ function MoveView(Elapsed, FinalPercent, ManualSeconds, StartX,StartY: Double;
 implementation
 
 uses System.Math;
+
+function SmoothStep(U: Double): Double;
+begin U:=EnsureRange(U,0.0,1.0); Result:=U*U*U*(10+U*(-15+6*U)) end;
+
+function EffectPhase(Elapsed,ManualSeconds,DefaultSeconds: Double): TEffectPhase;
+begin
+  Result.Duration:=SafeNumber(ManualSeconds,0,0,30);
+  if Result.Duration=0 then Result.Duration:=SafeNumber(DefaultSeconds,1,0.01,30);
+  Result.Linear:=EnsureRange(Elapsed/Result.Duration,0.0,1.0);
+  Result.Progress:=SmoothStep(Result.Linear);
+end;
+
+function BounceView(Elapsed,FinalPercent,ManualSeconds: Double; const Center: TPointF): TTypewriterView;
+var P: TEffectPhase; Factor: Double;
+begin
+  Result:=Default(TTypewriterView); P:=EffectPhase(Elapsed,ManualSeconds,0.9);
+  if P.Linear>=1 then Factor:=1
+  else if P.Linear<=0.6 then Factor:=0.82+0.26*SmoothStep(P.Linear/0.6)
+  else Factor:=1.08-0.08*SmoothStep((P.Linear-0.6)/0.4);
+  Result.Scale:=SafeNumber(FinalPercent,100,0,2000)/100*Factor;
+  Result.OffsetX:=-Center.X*Result.Scale; Result.OffsetY:=-Center.Y*Result.Scale;
+  Result.Duration:=P.Duration; Result.Progress:=P.Progress;
+end;
 
 function CompletionView(Elapsed, PrintPercent, FinalPercent, ManualSeconds: Double;
   const StartFocus, FinalFocus: TPointF; Width, Height: Integer): TTypewriterView;
