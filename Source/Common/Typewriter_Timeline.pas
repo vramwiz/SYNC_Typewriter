@@ -40,6 +40,8 @@ procedure TTypewriterTimeline.Configure(const S: TTypewriterSettings);
 var Elements: TArray<string>; I, Index: Integer; P, N, T: Double; E: TPrintEvent;
 begin
   P:=SafeNumber(S.PrintInterval,0.1,0.001,10); N:=SafeNumber(S.NewlineInterval,0.5,0,30);
+  // 「なし」は改行の待ち時間も省く。設定された改行速度自体は保持する。
+  if S.NewlineMode=nmNone then N:=0;
   if FReady and (FText=S.Text) and (FPrintInterval=P) and (FNewlineInterval=N) then Exit;
   if not FReady or (FText<>S.Text) then FDocument:=ParseTypewriterText(S.Text);
   Elements:=FDocument.Elements;

@@ -16,6 +16,7 @@ const
 type
   TDisplayMode = (dmText, dmMachine);
   TStrikeMode = (smNone, smSimple);
+  TNewlineMode = (nmPaperFeed, nmNone);
   TCompletionMode = (cmSmooth, cmFromFront, cmFromBack, cmMove,
     cmCut, cmFade, cmBounce, cmPaperFeed, cmCenterReveal, cmFocus);
   TFlyDirection = (fdRight, fdLeft, fdTop, fdBottom);
@@ -37,6 +38,7 @@ type
     Ruby: TRubySettings;
     Display: TDisplayMode;
     Strike: TStrikeMode;
+    NewlineMode: TNewlineMode;
     Completion: TCompletionMode;
     FlyDirection: TFlyDirection; // 旧保存値との互換用。完成演出の描画には使用しない。
     FlyStartRatio: Double; // 保存項目「飛び込み開始倍率」。手前は倍率、奥は逆数。
@@ -107,6 +109,7 @@ begin
   Result.FlyStartRatio:=4; Result.FlyDirection:=fdRight;
   Result.StartX:=0; Result.StartY:=600;
   Result.Display := dmText; Result.Strike := smSimple;
+  Result.NewlineMode := nmPaperFeed;
   Result.PrintScale := 350; Result.FinalScale := 100;
   Result.PrintInterval := 0.1; Result.NewlineInterval := 0.5;
   Result.Follow := True; Result.Sound := True; Result.Volume := 50;

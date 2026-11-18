@@ -1,7 +1,9 @@
 @echo off
 setlocal
 
-rem Package the existing SYNC_Typewriter Release AUF2 and update its catalog hash.
+rem Validate and package the SYNC_Typewriter v1.0.0 Release AUF2.
+echo Creating SYNC_Typewriter v1.0.0 release package...
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0make_release_zip.ps1" %*
 set "packageExitCode=%errorlevel%"
+if not "%packageExitCode%"=="0" echo ERROR: Release package creation failed. Check the message above. 1>&2
 exit /b %packageExitCode%

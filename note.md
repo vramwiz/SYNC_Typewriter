@@ -13,6 +13,9 @@
 Delphi 37.0 / Win64 / VCL。既存の1つのDPROJからDebug・Releaseを構築する。
 
 ```powershell
+Push-Location Sounds
+& 'C:\Program Files (x86)\Embarcadero\Studio\37.0\bin\brcc32.exe' '-foTypewriter_Sounds.res' 'Typewriter_Sounds.rc'
+Pop-Location
 New-Item -ItemType Directory -Path Win64\LatestVerification -Force | Out-Null
 cmd /c 'call "C:\Program Files (x86)\Embarcadero\Studio\37.0\bin\rsvars.bat" && msbuild SYNC_Typewriter.dproj /t:Rebuild /p:Config=Debug /p:Platform=Win64 /fl /flp:"logfile=Win64\LatestVerification\DebugBuild.log;verbosity=normal;encoding=UTF-8"'
 .\Tests\run_tests.ps1 -OutputDirectory (Join-Path $PWD 'Win64\LatestVerification\DebugImages')
@@ -27,7 +30,7 @@ cmd /c 'call "C:\Program Files (x86)\Embarcadero\Studio\37.0\bin\rsvars.bat" && 
 - デバッガーホストは `D:\aviutl2_v2.1.16\aviutl2.exe`。依頼なく変更しない。
 - Windowsのバージョン情報はDPROJの `VerInfo_*` で管理し、MSBuildが `.res` を生成する。手動の同名RC/RESを上書き管理しない。
 - 正式版は表示1.0.0、FileVersion=1.0.0.0、ProductVersion=1.0.0。VerInfo_DebugはBaseでfalse、Debugでtrueとし、配布BATがDebug本体を拒否できるようにする。
-- 効果音だけは別の `Sounds/Typewriter_Sounds.rc` と `.res` を使う。ビルド前イベントがSounds内でbrcc32を実行し、元MP3をRCDATAとして再生成する。本番DPRでこのRESを取り込む。プロジェクト自身の自動生成RESとは別管理。
+- 効果音だけは別の `Sounds/Typewriter_Sounds.rc` と `.res` を使う。このcheckoutのDPROJはビルド前イベントが空のため、MP3を更新したら上記の手順でSounds内からbrcc32を実行し、元MP3をRCDATAとして再生成してからDebug・Releaseと検査EXEをビルドする。本番DPRでこのRESを取り込む。プロジェクト自身の自動生成RESとは別管理。
 - 新規ユニットはDPRの `in` とDPROJの `DCCReference` に登録。検索パスは `Source/Common`、`Source/Lib`、`Source/Lib/FilterTable`、`Source/Plugin/Filter`、`Source/UI`。
 - `.pas`・`.dpr`・`.ps1` はUTF-8 BOM付き・CRLF。BATはASCII・CRLF。配布JSON・READMEはUTF-8とする。
 - プラグインがホストにロードされていて出力できない場合は、一時出力先へのMSBuild上書きで検証し、終了の連絡を受けてから通常位置へ配置する。ホストを勝手に終了しない。
@@ -184,3 +187,42 @@ cmd /c 'call "C:\Program Files (x86)\Embarcadero\Studio\37.0\bin\rsvars.bat" && 
 - Debug／Releaseとも警告0・エラー0。Debug 11,469,976項目、Release 11,473,280項目成功。6種×2表示×5段階、入力背景の全画素保持、入力不変、透明度100%、逆シーク、音声、切替時刻、透明色のぼかし、中央開きの対称性、紙送り本体固定、反動の最大108%と中心固定を検査した。
 - 画像111枚と音声4本が構成間で一致。既存画像51枚・音声4本も直前版と一致。1,100フレームから10種類の比較GIFを生成し、README・配布ZIP・JSONを更新した。
 - 配置済みReleaseは6,152,192バイト、SHA-256 `25A28747AFC6EFC9B9E22C182280C4308266A6D0FF2F7CE67B800D7F2E3AC541`、XXH3_128 `cb4491181b6069003daf976ae1895826`。本番23ユニット・対象ソース28ファイル。証跡はWin64/AllEffects。
+
+## v1.0.0 ルビのある行の追従位置修正（2026-11-18）
+
+- ユーザーの画像と文章「タイプライター」改行「[表示](ひょうじ)プラグイン」を使用し、印字中278%・完成時39%で修正前AUF2のずれを再現した。ルビ込みの行中心をカメラ焦点としていたため、2行目の本文が下へずれていた。
+- Layoutの印字中カメラ焦点を本文の印字焦点に合わせた。改行中も本文の高さを基準に補間する。ルビを含む行送り・全文範囲と完成後の配置は維持する。AGENTS・仕様・実装説明も現動作へ更新した。
+- 本番AUF2でルビサイズ14／26／64pxとYオフセット-40／0／24の9組合せを検査。1行目と2行目の「ラ」の字面、ルビON/OFF、逆シーク、改行終了境界を確認した。字面比較は浮動小数点の丸めに伴う8bitアルファ1段階だけ許容する。修正前AUF2ではこの回帰検査が失敗する。
+- Delphi 37.0 / Win64のDebug・Releaseとも警告0・エラー0、各11,457,366項目成功。画像114枚・WAV4本は構成間でSHA-256一致。起動中AviUtl2のファイルロックを確認して別出力先で検証し、ユーザーの終了連絡後にReleaseを通常位置へ配置した。
+- 配置済みAUF2は6,152,192バイト、PEバージョン1.0.0.0、SHA-256 `02729E7111B9F89EFF27C5B678C137451AAB073D758CBE480B8AF13FB4544B16`。配置後も検証済みReleaseと一致。証跡と比較画像はWin64/RubyFollow、要約とログはWin64/LatestVerification。
+- ユーザーが変更済みのDPROJ（Releaseのデバッガーホスト2.1.17等）はそのまま維持した。最終Releaseの生成RESは作業前とSHA-256一致。IDE・AviUtl2の起動・操作、配布ZIP作成、コミット・pushは行っていない。
+
+## v1.0.0 改行演出の選択（2026-11-18）
+
+- ユーザー指示で「改行演出」を標準ドロップダウンとして追加。紙送り（0・初期値）／なし（1）から選べる。旧オブジェクトは従来の紙送り、未知の値も紙送りへフォールバックする。全項目数は38。
+- 「なし」は改行イベントを所要時間0にし、改行アニメーションと待ち時間を省いて通常の印字間隔で次の文字へ進む。改行速度の設定値は維持するため、紙送りへ戻すと以前の待ち時間を使う。共通タイムラインで映像・音声ともに同じ時刻へ進む。効果音ON/OFFは従来の独立設定を使う。
+- 文字のみ／本体表示と追従ON/OFFの組合せ、各印字境界、逆シーク、音声、30秒の改行速度を無視すること、モード切替時のキャッシュ、先頭・連続・末尾・改行だけの文章を検査した。
+- Debug／Releaseとも警告0・エラー0、各11,457,720項目成功。画像118枚・WAV4本は構成間でSHA-256一致。既存の紙送りの画像114枚・WAV4本は前版から一致した。
+- AviUtl2が終了済みであることとAUF2のロック解除を確認し、検証済みReleaseを通常位置へ配置。6,152,192バイト、PEバージョン1.0.0.0、SHA-256 `F773878C464A286D7E227DABC2F663666B7ECA660CA6FB4560F5E7A54D1BDD49`。配置後も一致。証跡はWin64/NewlineModes、要約はWin64/LatestVerification。
+- 既存DPROJとReleaseの生成RESは作業開始時からSHA-256一致。IDE・AviUtl2の起動・操作、配布ZIP作成、コミット・pushは行っていない。
+- ユーザーは改行音として「カタカタカタ」の後に鳴る短い「チーン」を希望。タイプライターの行末ベル1回、約0.5秒の金属の余韻、全体約1秒、打鍵・紙送り音・声・音楽なしの生成プロンプトを提示した。元MP3は維持している。
+
+## v1.0.0 改行演出なしの改行音抑止（2026-11-18）
+
+- ユーザー指摘により、「改行演出：なし」の改行音も抑止した。音声側で改行イベントの加算を省き、打鍵音と印字時刻は維持する。紙送りでは改行速度0でも改行音を鳴らす。
+- 修正前AUF2で新しい回帰検査が失敗することを確認。先頭・連続・CRLF・末尾の改行を含む本文について、改行なしの同じ本文と左右の打鍵PCMが全サンプル一致することを確認した。44.1／48／96kHz、997サンプル区間分割、逆シーク、モード切替、改行のみの無音を検査した。
+- 検証中にユーザーがSounds/typewriter_return.mp3を更新。SHA-256は `8B6F3AF79EB3B2C4B8B4604B37ACDE8D85E14FD82457377E480745F0F221EF41`。原本は変更せず、Sounds/Typewriter_Sounds.resをbrcc32で再生成してDebug・Release・検査EXEをビルドし直した。DPROJの事前イベントが空であるため、その場合の再生成手順も上記ビルド欄へ記載した。
+- Debug／Releaseとも警告0・エラー0、各11,506,578項目成功。画像118枚・WAV7本は構成間でSHA-256一致。前版の画像118枚・打鍵WAV3本は一致し、改行WAVだけが新しい音源に更新された。
+- AviUtl2の終了とロック解除を確認して検証済みReleaseを通常位置へ配置。6,074,368バイト、PEバージョン1.0.0.0、SHA-256 `C4BB189A8AF9A0A5E41B36A45BA337FC99235AD407792B6A6F49C9EF9DE5404F`。配置後もハッシュ一致。証跡はWin64/NewlineAudio、要約はWin64/LatestVerification。
+- 既存のDPROJとプロジェクトRESは作業開始時から維持。IDE・AviUtl2の起動・操作、MP3原本の編集、配布ZIP作成、コミット・pushは行っていない。
+
+## v1.0.0 配布処理の改良と行末文字の表示修正（2026-11-18）
+
+- ユーザー指示によりsetupのBAT／PS1とJSONを改良。カタログはv1.0.0の1件だけを許可し、本文追従・改行演出選択・10種類の完成演出を説明へ反映した。XXH3-128は梱包した実AUF2の値へ更新する。
+- ZIP内時刻を公開日の00:00に固定し、同じ入力から同じZIPを生成する。作成後は全ファイルを読み戻してSHA-256照合し、作成中に入力AUF2が変化した場合は確定しない。BATはエラー表示と終了コードを維持する。標準Windows PowerShellの環境差を避け、SHA-256は.NETで計算する。
+- 同階層AutoWritingからxxhsum 0.8.4をWin64/Dependenciesへコピーし、元とSHA-256一致を確認した。参照元は変更していない。異なる作業フォルダーからの実行・再現性、Debug／別バージョン／複数履歴／不正削除先／README不一致の拒否と出力保持、ZIPロック時のJSONロールバック・一時ファイル削除を検査した。
+- 追加のユーザー指摘「タイプライター」改行「表示プラグイン」の「ー」が見えないことを再現。所要時間0の改行と同時に追従先が次行へ移っていたため、次行の最初の文字を印字するまで直前の行末文字へ焦点を保持するようRendererを修正した。0.7秒の「ー」を0.8秒の「表」まで表示する。改行待ち時間を増やさず、音声の時刻も維持する。
+- 改行演出なし／改行速度0、連続改行、逆シーク、320×256px・印字中278%の画面で検査。修正前は行末印字の画面が空になり、新しい検査に失敗することを確認した。
+- Debug／Releaseとも警告0・エラー0、各11,506,630項目成功。画像124枚・WAV7本は構成間で一致。検証済みReleaseを通常位置へ配置し、配布ZIPとJSONも現版で再生成した。AUF2は6,074,880バイト、PEバージョン1.0.0.0、SHA-256 `942EAD5957FF98699E2C78AD9411AE5C0BEB64A34F877482A08B4AE9223B2B2C`、XXH3-128 `fa8e101475007ebdb7b4fa7f0799f574`。
+- ZIPは13,458,185バイト、SHA-256 `620F7541C3C0D730268526C61DEC12E63BDD7A03B587864CCBDB1C6A94FFAAB7`。全10ファイルの実バイト、README等のローカルリンク6件、JSONの削除対象、ZIP内AUF2のXXH3-128を確認し、別フォルダーで再作成したZIPとも一致した。証跡はWin64/LastCharacter、Win64/Release100Packaging。
+- ユーザーのDPROJとMP3原本は維持。IDE・AviUtl2の起動や操作、他プラグイン・AUP2の変更、コミット・push・ネットワーク公開は行っていない。

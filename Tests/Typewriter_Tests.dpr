@@ -49,7 +49,7 @@ const
 var
   Table: PFILTER_PLUGIN_TABLE;
   TextItem,FontItem: PFILTER_ITEM_STRING;
-  ModeItem,StrikeItem: PFILTER_ITEM_SELECT;
+  ModeItem,StrikeItem,NewlineItem: PFILTER_ITEM_SELECT;
   CompletionItem,DirectionItem,RubyAlignItem: PFILTER_ITEM_SELECT;
   RubyEnabledItem,RubyFitItem: PFILTER_ITEM_CHECK;
   RubyYOffsetItem,FlyRatioItem: PFILTER_ITEM_TRACK;
@@ -123,6 +123,7 @@ begin
   Tracks[5]^.Value:=S.PrintInterval; Tracks[6]^.Value:=S.NewlineInterval; Tracks[7]^.Value:=S.Transition;
   Tracks[8]^.Value:=S.Wear; Tracks[9]^.Value:=S.Misalignment; Tracks[10]^.Value:=S.Volume;
   ModeItem^.Value:=Ord(S.Display); StrikeItem^.Value:=Ord(S.Strike);
+  NewlineItem^.Value:=Ord(S.NewlineMode);
   FollowItem^.Value:=Ord(S.Follow); SoundItem^.Value:=Ord(S.Sound);
   ColorItem^.R:=S.R; ColorItem^.G:=S.G; ColorItem^.B:=S.B;
   CompletionItem^.Value:=Ord(S.Completion); DirectionItem^.Value:=Ord(S.FlyDirection);
@@ -192,6 +193,7 @@ begin
     if (Name='フォント設定データ') and (Kind='string') then FontItem:=P^;
     if Name='表示方式' then ModeItem:=P^;
     if Name='打鍵演出' then StrikeItem:=P^;
+    if Name='改行演出' then begin Check(Kind='select','Newline mode is a standard dropdown'); NewlineItem:=P^ end;
     if Name='完成時演出' then CompletionItem:=P^;
     if (Name='飛び込み方向') and (Kind='select') then DirectionItem:=P^;
     if (Name='飛び込み方向') and (Kind='hiderule') then
@@ -210,7 +212,13 @@ begin
     for I:=0 to High(Tracks) do if (Name=TRACK_NAMES[I]) and ((Kind='track') or (Kind='track2')) then Tracks[I]:=P^;
     Inc(P);
   end;
-  Check(N=37,'Parameter count');
+  Check(N=38,'Parameter count');
+  Check((NewlineItem<>nil) and (NewlineItem^.Value=Ord(nmPaperFeed)),'Existing objects default to paper feed');
+  Check((string(PStrikeOptions(NewlineItem^.List)^[0].Name)='紙送り') and
+    (PStrikeOptions(NewlineItem^.List)^[0].Value=Ord(nmPaperFeed)) and
+    (string(PStrikeOptions(NewlineItem^.List)^[1].Name)='なし') and
+    (PStrikeOptions(NewlineItem^.List)^[1].Value=Ord(nmNone)) and
+    (PStrikeOptions(NewlineItem^.List)^[2].Name=nil),'Paper feed and none newline choices');
   Check((TextItem<>nil) and (FontItem<>nil) and (ModeItem<>nil) and (StrikeItem<>nil),'Core items');
   Check((FollowItem<>nil) and (SoundItem<>nil) and (ColorItem<>nil) and (FontButton<>nil),'Controls');
   Check((CompletionItem<>nil) and (DirectionItem<>nil) and (FlyRatioItem<>nil) and
@@ -353,6 +361,17 @@ begin
     Check(Abs(T.Duration-0.004)<1E-9,'One millisecond minimum');
     S.PrintInterval:=0.2;
     S.NewlineInterval:=0; T.Configure(S); Check(Abs(T.Duration-0.8)<1E-9,'Zero newline delay');
+    S:=DefaultTypewriterSettings; S.Text:='AB'+sLineBreak+'CD'; S.NewlineMode:=nmNone;
+    T.Configure(S); Check(Abs(T.Duration-0.4)<1E-9,'None newline mode skips the configured delay');
+    Check((T.Events[2].StartTime=T.Events[2].EndTime) and
+      (T.PrintedCount(0.2999)=2) and (T.PrintedCount(0.3)=3),'Next row follows normal character interval');
+    S.NewlineInterval:=30; T.Configure(S); Check(Abs(T.Duration-0.4)<1E-9,'None ignores even a long newline interval');
+    S.NewlineMode:=nmPaperFeed; T.Configure(S); Check(Abs(T.Duration-30.4)<1E-9,'Switching back restores the saved delay');
+    S.NewlineMode:=nmNone; S.Text:=sLineBreak+'A'+sLineBreak+sLineBreak+'B'+sLineBreak;
+    T.Configure(S); Check((Abs(T.Duration-0.2)<1E-9) and (T.PrintedCount(0)=0) and
+      (T.PrintedCount(0.1)=1) and (T.PrintedCount(0.2)=2),'Leading consecutive and trailing newlines consume no time');
+    S.Text:=sLineBreak+sLineBreak; T.Configure(S);
+    Check((T.Duration=0) and (T.LastCompleted(0)=1),'Only newlines finish immediately in none mode');
     S.Text:=''; T.Configure(S); Check((T.Duration=0) and (T.PrintedCount(5)=0),'Empty timeline');
     E:=TextElements('か'+#$3099+'カナ漢字！A'+#$D842#$DFB7+#13#10+#13+'x');
     Check((Length(E)=11) and (E[0]='か'+#$3099) and (Length(E[7])=2) and (E[8]=#10),'Unicode elements');
@@ -456,7 +475,7 @@ begin
     S.Text:='海(うみ)'+sLineBreak+'山(やま)'; S.Font.LineSpacing:=0; S.Ruby.YOffset:=-40;
     D:=ParseTypewriterText(S.Text); L.Prepare(S,D); Measure(1);
     Check(MinY>=L.MainFonts.Height-0.001,'Ruby-aware line spacing avoids previous line');
-    Check(L.Elements[0].CameraCenter.Y<L.Elements[0].Center.Y,'Follow focus includes ruby height');
+    Check(L.Elements[0].CameraCenter.Y=L.Elements[0].Center.Y,'Follow focus stays on body with ruby');
     S.Ruby.Enabled:=False; L.Prepare(S,D); Check(Length(L.Rubies)=0,'Ruby OFF retains only parsed body');
   finally L.Free end;
 end;
@@ -813,6 +832,159 @@ begin
     Render(10); Check(Same(A,Render(DoneTime+0.5)),'Centered completion reverse seek');
     Check(Same(FinalFrame,Render(10)),'Centered completion preserves final paragraph ruby and machine');
   end;
+end;
+
+procedure TestRubyFollowVideo;
+var S: TTypewriterSettings; FirstLine,SecondLine,WithoutRuby: TTypewriterPixels;
+  CaseIndex,OffsetIndex,Left,Top,Right,Bottom: Integer;
+  RubySizes: array[0..2] of Double; RubyOffsets: array[0..2] of Double;
+  function SameBody(const A,B: TTypewriterPixels): Boolean;
+  var X,Y,Index,InkPixels: Integer;
+  begin
+    Result:=False; InkPixels:=0;
+    for Y:=Top to Bottom do for X:=Left to Right do
+    begin
+      Index:=Y*Obj.Width+X; if A[Index].A>0 then Inc(InkPixels);
+      // 文書Yの違いによる浮動小数点の丸めは、8bitアルファ1段階まで許容する。
+      if (Abs(Integer(A[Index].A)-Integer(B[Index].A))>1) or
+        ((A[Index].A>0) and (B[Index].A>0) and
+         ((A[Index].R<>B[Index].R) or (A[Index].G<>B[Index].G) or (A[Index].B<>B[Index].B))) then
+      begin
+        Writeln('Body mismatch at ',X,',',Y,': alpha ',A[Y*Obj.Width+X].A,' / ',B[Y*Obj.Width+X].A);
+        SavePNG(A,Obj.Width,Obj.Height,'ruby_follow_mismatch_first.png');
+        SavePNG(B,Obj.Width,Obj.Height,'ruby_follow_mismatch_second.png');
+        Exit;
+      end;
+    end;
+    Result:=InkPixels>100;
+  end;
+begin
+  S:=DefaultTypewriterSettings;
+  S.Text:='タイプライター'+sLineBreak+'[表示](ひょうじ)プラグイン';
+  S.PrintScale:=278; S.FinalScale:=39; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+  RubySizes[0]:=26; RubySizes[1]:=14; RubySizes[2]:=64;
+  RubyOffsets[0]:=0; RubyOffsets[1]:=-40; RubyOffsets[2]:=24;
+  Left:=Floor(Obj.Width/2-S.Font.Size*S.PrintScale/100*0.4);
+  Right:=Ceil(Obj.Width/2+S.Font.Size*S.PrintScale/100*0.4);
+  Top:=Floor(Obj.Height/2-S.Font.Size*S.PrintScale/100*0.6);
+  Bottom:=Ceil(Obj.Height/2+S.Font.Size*S.PrintScale/100*0.9);
+  for CaseIndex:=0 to High(RubySizes) do for OffsetIndex:=0 to High(RubyOffsets) do
+  begin
+    S.Ruby.Font.Size:=RubySizes[CaseIndex]; S.Ruby.YOffset:=RubyOffsets[OffsetIndex];
+    S.Ruby.Enabled:=True; Configure(S);
+    FirstLine:=Render(0.4); SecondLine:=Render(1.6);
+    if (CaseIndex=0) and (OffsetIndex=0) then
+    begin
+      SavePNG(FirstLine,Obj.Width,Obj.Height,'ruby_follow_line1.png');
+      SavePNG(SecondLine,Obj.Width,Obj.Height,'ruby_follow_line2.png');
+    end;
+    // 両行の「ラ」の字面を比較。周囲の文字と上の行は比較範囲に含めない。
+    Check(SameBody(FirstLine,SecondLine),Format('Body stays at same screen position across ruby/non-ruby rows (size=%g offset=%g)',
+      [S.Ruby.Font.Size,S.Ruby.YOffset]));
+    S.Ruby.Enabled:=False; Configure(S); WithoutRuby:=Render(1.6);
+    Check(SameBody(SecondLine,WithoutRuby),'Ruby visibility does not move the followed body');
+    S.Ruby.Enabled:=True; Configure(S); Render(20);
+    Check(Same(SecondLine,Render(1.6)),'Ruby follow reverse seek is deterministic');
+    Check(Same(Render(1.2-1E-7),Render(1.2)),'Ruby row newline endpoint is continuous');
+  end;
+end;
+
+procedure TestNewlineModes;
+var S,Reference: TTypewriterSettings; Display: TDisplayMode; FollowValue,I: Integer;
+  Times: array[0..7] of Double; Expected,Actual,FirstFrame: TTypewriterPixels;
+begin
+  S:=DefaultTypewriterSettings; S.Text:='A'+sLineBreak+'BC';
+  S.PrintScale:=100; S.FinalScale:=100; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+  S.NewlineMode:=nmNone; S.NewlineInterval:=30;
+  Times[0]:=0.0999; Times[1]:=0.1; Times[2]:=0.15; Times[3]:=0.1999;
+  Times[4]:=0.2; Times[5]:=0.2999; Times[6]:=0.3; Times[7]:=20;
+  for Display:=Low(Display) to High(Display) do for FollowValue:=0 to 1 do
+  begin
+    S.Display:=Display; S.Follow:=FollowValue=1;
+    Reference:=S; Reference.NewlineMode:=nmPaperFeed; Reference.NewlineInterval:=0;
+    for I:=0 to High(Times) do
+    begin
+      Configure(Reference); Expected:=Render(Times[I]); Configure(S); Actual:=Render(Times[I]);
+      Check(Same(Expected,Actual),Format('None mode immediately skips the return animation (display=%d follow=%d step=%d)',
+        [Ord(Display),FollowValue,I]));
+      Check(Tracks[6]^.Value=30,'None mode retains the saved newline speed');
+    end;
+    FirstFrame:=Render(0.1);
+    Check(Same(FirstFrame,Render(0.1999)),'No carriage animation during the next character interval');
+    Actual:=Render(0.2); Render(20);
+    Check(Same(Actual,Render(0.2)),'None newline reverse seek');
+    if FollowValue=1 then
+    begin
+      SavePNG(FirstFrame,Obj.Width,Obj.Height,Format('newline_none_%d_return.png',[Ord(Display)]));
+      SavePNG(Actual,Obj.Width,Obj.Height,Format('newline_none_%d_next.png',[Ord(Display)]));
+    end;
+  end;
+  S.NewlineMode:=nmPaperFeed; S.NewlineInterval:=0.5; Configure(S);
+  Check(not Same(Actual,Render(0.2)),'Paper feed retains its configured return animation');
+  NewlineItem^.Value:=999; Expected:=Render(0.2); Configure(S);
+  Check(Same(Expected,Render(0.2)),'Unknown newline modes fall back to paper feed');
+end;
+
+procedure TestNewlineAudio;
+var S,Reference: TTypewriterSettings; Expected,ExpectedRight,Actual,ActualRight,Part,Joined: TSamples;
+  Rates: array[0..2] of Integer; Rate,Offset,Count,I: Integer;
+begin
+  S:=DefaultTypewriterSettings; S.NewlineMode:=nmNone; S.Volume:=100;
+  S.Text:=sLineBreak+'A'+sLineBreak+sLineBreak+'B'+#13#10+'C'+sLineBreak+'D'+sLineBreak;
+  Reference:=S; Reference.Text:='ABCD';
+  Rates[0]:=44100; Rates[1]:=48000; Rates[2]:=96000;
+  for Rate in Rates do
+  begin
+    Configure(Reference); Expected:=RenderAudio(0,Rate,Rate); ExpectedRight:=Copy(CapturedAudio[1]);
+    Configure(S); Actual:=RenderAudio(0,Rate,Rate); ActualRight:=Copy(CapturedAudio[1]);
+    Check(SameAudio(Expected,Actual) and SameAudio(ExpectedRight,ActualRight),
+      'None newline mode keeps both keystroke channels and suppresses every return sound');
+    SaveWav(Actual,Rate,Format('newline_none_keys_%d.wav',[Rate]));
+    SetLength(Joined,Rate); Offset:=0;
+    while Offset<Rate do
+    begin
+      Count:=Min(997,Rate-Offset); Part:=RenderAudio(Offset,Count,Rate);
+      Move(Part[0],Joined[Offset],Count*SizeOf(Single)); Inc(Offset,Count);
+    end;
+    Check(SameAudio(Actual,Joined),'None newline audio is partition independent');
+    Part:=RenderAudio(Rate div 4,997,Rate); RenderAudio(0,100,Rate);
+    Check(SameAudio(Part,RenderAudio(Rate div 4,997,Rate)),'None newline audio reverse seek');
+    S.NewlineMode:=nmPaperFeed; S.NewlineInterval:=0; Configure(S);
+    Check(not SameAudio(Expected,RenderAudio(0,Rate,Rate)),'Paper feed still plays its return sounds at zero delay');
+    S.NewlineMode:=nmNone; Configure(S);
+    Check(SameAudio(Expected,RenderAudio(0,Rate,Rate)),'Switching back to none suppresses return sounds immediately');
+  end;
+  S.Text:=sLineBreak+sLineBreak; Configure(S); Actual:=RenderAudio(0,48000);
+  ActualRight:=Copy(CapturedAudio[1]);
+  for I:=0 to High(Actual) do Check((Actual[I]=0) and (ActualRight[I]=0),'Only newlines are silent in none mode');
+end;
+
+procedure TestZeroDelayNewlineVideo;
+var S,Reference: TTypewriterSettings; Expected,Actual,NextLine: TTypewriterPixels;
+  Mode: TNewlineMode;
+begin
+  SizeFrame(320,256);
+  try
+    S:=DefaultTypewriterSettings; S.Text:='タイプライター'+sLineBreak+'表示プラグイン';
+    S.PrintScale:=278; S.FinalScale:=39; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+    for Mode:=Low(Mode) to High(Mode) do
+    begin
+      S.NewlineMode:=Mode; S.NewlineInterval:=0;
+      if Mode=nmNone then S.NewlineInterval:=30;
+      Reference:=S; Reference.Text:='タイプライターX'; Configure(Reference); Expected:=Render(0.7);
+      Configure(S); Actual:=Render(0.7);
+      SavePNG(Actual,Obj.Width,Obj.Height,Format('newline_last_dash_%d.png',[Ord(Mode)]));
+      SavePNG(Expected,Obj.Width,Obj.Height,Format('newline_last_dash_expected_%d.png',[Ord(Mode)]));
+      Check(Same(Expected,Actual),'Last dash before a zero-delay newline remains visible at its print time');
+      Check(Same(Expected,Render(0.7999)),'Hold the last printed character until the next row prints');
+      NextLine:=Render(0.8); Check(not Same(Actual,NextLine),'Next row appears on schedule without extra delay');
+      SavePNG(NextLine,Obj.Width,Obj.Height,Format('newline_first_next_%d.png',[Ord(Mode)]));
+      Render(20); Check(Same(Actual,Render(0.7)),'Last dash visibility is independent of reverse seek');
+      S.Text:='タイプライター'+sLineBreak+sLineBreak+'表示プラグイン'; Configure(S);
+      Check(Same(Expected,Render(0.7)),'Consecutive instant newlines retain the last printed character');
+      S.Text:='タイプライター'+sLineBreak+'表示プラグイン';
+    end;
+  finally SizeFrame(1280,720) end;
 end;
 
 procedure TestVideo;
@@ -1183,7 +1355,7 @@ begin
     Audio.Scene:=@Scene; Audio.Object_:=@AudioObj; Audio.GetSampleData:=GetSamples; Audio.SetSampleData:=SetSamples;
     AudioObj.ChannelNum:=2; Audio.UserData:=Video.UserData;
     try
-      TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestRubyPlacementVideo; TestAdditionalCompletionVideo; TestAdoptedEffects; TestConcurrent; TestFontUI;
+      TestRubyFollowVideo; TestNewlineModes; TestNewlineAudio; TestZeroDelayNewlineVideo; TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestRubyPlacementVideo; TestAdditionalCompletionVideo; TestAdoptedEffects; TestConcurrent; TestFontUI;
       OriginalUserData:=Video.UserData; Video.UserData:=Table^.Func_Create(2);
       try Check(Same(Render(10),Render(10)),'Second instance') finally Table^.Func_Destroy(2,Video.UserData); Video.UserData:=OriginalUserData end;
       if (ParamCount>=3) and (ParamStr(3)='--demo') then MakeDemo;

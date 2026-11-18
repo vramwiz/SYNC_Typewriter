@@ -1,11 +1,11 @@
 # SYNC_Typewriter のZIP配布
 
-`make_release_zip.bat`を実行すると、Release版の`SYNC_Typewriter.auf2`を`SYNC_Typewriter.zip`へ梱包し、`SYNC_Typewriter.catalog.json`の末尾バージョンへ本体のXXH3-128を設定します。出力先はこのSetupフォルダーです。
+`make_release_zip.bat`を実行すると、**v1.0.0のRelease版**の`SYNC_Typewriter.auf2`を`SYNC_Typewriter.zip`へ梱包し、`SYNC_Typewriter.catalog.json`のv1.0.0へ本体のXXH3-128を設定します。出力先はこのsetupフォルダーです。バッチはどの作業フォルダーからでも実行できます。
 
 ## 作成前の準備
 
 - Win64 Release構成の本体を用意します。標準の参照先は`C:\ProgramData\aviutl2\Plugin\SYNC_Typewriter`です。
-- 初回の正式バージョンは**v1.0.0**です。本体の表示、ファイルバージョン1.0.0.0、製品バージョン1.0.0、README、JSONを合わせます。JSONの`release_date`は実際の公開日に合わせてください。コピー元や開発版の履歴は引き継ぎません。
+- 初回の正式バージョンは**v1.0.0**です。本体の表示、ファイルバージョン1.0.0.0、製品バージョン1.0.0、README、JSONを合わせます。カタログの履歴はv1.0.0の1件だけにします。JSONの`release_date`は実際の公開日に合わせてください。コピー元や開発版の履歴は引き継ぎません。
 - ハッシュ計算には`xxhsum.exe`を使用します。今回の環境には`Win64\Dependencies\xxHash-0.8.4\xxhsum.exe`へ配置済みです。別環境では同じ場所またはPATHへ配置するか、`-XxhsumPath`で指定します。
 
 ```bat
@@ -39,6 +39,8 @@ SYNC_Typewriter/
 
 同梱READMEはプロジェクトルートの利用者向け`README.md`を使用します。比較GIFとライセンス類も同梱するため、README内の相対リンクをZIP内で開けます。全10ファイルをJSONのアンインストール対象へ登録します。
 
-本体の製品名・ファイル情報・READMEとJSONのバージョン、展開先、全ファイルの削除対象を照合します。不一致やDebug版の場合はZIPとJSONを更新せず停止します。作成途中の一時ファイルは終了時に削除し、入力AUF2は変更しません。
+本体の製品名・ファイル情報・READMEとJSONのバージョン、展開先、全ファイルの削除対象を照合します。ZIP作成後は全10ファイルを読み戻し、入力とSHA-256が一致することを確かめてからZIPとJSONを確定します。不一致やDebug版、v1.0.0以外、作成中のAUF2変更では更新せず停止します。作成途中の一時ファイルは終了時に削除し、入力AUF2は変更しません。
+
+ZIP内の時刻は公開日の00:00に統一します。同じ入力ファイル・カタログ・圧縮環境なら、再作成したZIPのSHA-256も一致します。成功時はAUF2のXXH3-128とSHA-256、ZIPのSHA-256を表示します。失敗時はバッチも終了コードを返します。
 
 BATは梱包だけを行います。GitHubへの公開は別操作です。公開時はリリースタグを`v1.0.0`に合わせ、`SYNC_Typewriter.zip`と`SYNC_Typewriter.catalog.json`を添付します。

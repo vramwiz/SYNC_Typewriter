@@ -54,7 +54,11 @@ begin
   for Last:=First to High(Events) do
   begin
     E:=Events[Last]; T:=SoundTime(E); if T>=EndTime then Break;
-    if E.Newline then Clip:=FBank.ReturnSound
+    if E.Newline then
+    begin
+      if S.NewlineMode=nmNone then Continue;
+      Clip:=FBank.ReturnSound;
+    end
     else if E.Audible then Clip:=FBank.Key(E.CharacterIndex) else Continue;
     EventSample:=Ceil(T*SampleRate-1E-7);
     FromIndex:=Max(Int64(0),EventSample-StartSample);

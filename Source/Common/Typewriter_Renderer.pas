@@ -66,7 +66,7 @@ function TTypewriterRenderer.Duration(const S: TTypewriterSettings): Double;
 begin Prepare(S); Result:=FTimeline.Duration end;
 
 function TTypewriterRenderer.FocusAt(Time: Double; Last: Integer; ForCamera: Boolean): TPointF;
-var Next: Integer; E: TPrintEvent; U: Double; A,B: TPointF;
+var Next,FocusIndex: Integer; E: TPrintEvent; U: Double; A,B: TPointF;
 begin
   Result:=PointF(FBounds.Width/2,FBounds.Height/2); if Length(FPlaced)=0 then Exit;
   Next:=Last+1;
@@ -79,7 +79,16 @@ begin
     Result:=PointF(A.X+(B.X-A.X)*U,A.Y+(B.Y-A.Y)*U);
   end
   else if Last>=0 then
-    begin Result:=FPlaced[Last].Center; if ForCamera then Result:=FPlaced[Last].CameraCenter end
+  begin
+    FocusIndex:=Last;
+    // 即時改行では、次行の最初の文字を印字するまで行末の文字を見せる。
+    // 改行イベント自体は完了済みでも、焦点を先に次行へ飛ばさない。
+    while (FocusIndex>=0) and FTimeline.Events[FocusIndex].Newline and
+      (FTimeline.Events[FocusIndex].StartTime=FTimeline.Events[FocusIndex].EndTime) do Dec(FocusIndex);
+    if FocusIndex<0 then FocusIndex:=Last;
+    Result:=FPlaced[FocusIndex].Center;
+    if ForCamera then Result:=FPlaced[FocusIndex].CameraCenter;
+  end
   else begin Result:=FPlaced[0].Center; if ForCamera then Result:=FPlaced[0].CameraCenter end;
 end;
 

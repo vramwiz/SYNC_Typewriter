@@ -3,7 +3,7 @@
 // Copyright (c) 2026 VRAMの魔術師
 // SPDX-License-Identifier: GPL-3.0-only
 // 本文とルビを共通文書座標に組版する。フォントと配置はこのクラスが所有する。
-// ルビの上端・下端を含めて行送りとカメラ焦点を求め、本文だけの時は旧配置を保つ。
+// ルビを含めて行送りと全文範囲を求め、印字中の追従は本文の高さを基準にする。
 
 interface
 
@@ -61,7 +61,7 @@ var I,J,Row,Rows,Last,AfterRow,FirstParent,LastParent,FirstRuby,LastRuby: Intege
   P,Q: TPlacedElement; Span: TRubySpan; RText: TArray<string>; G: TTypewriterGlyph;
   RubyList: TList<TPlacedElement>; Local: TArray<TPlacedElement>;
   Top,Bottom,OldY,NewY,Shift: TArray<Double>;
-  L,R,AnchorTop,RubyWidth,Fit,Gap,Extra,Left,CellTop,Delta,CameraDelta: Double;
+  L,R,AnchorTop,RubyWidth,Fit,Gap,Extra,Left,CellTop,Delta: Double;
   ParentL,ParentR,RubyL,RubyR,FirstInk,LastInk,FirstCenter,LastCenter,
     ParentFirstCenter,ParentLastCenter,CenterSpan,TargetSpan: Double;
   function ShiftPoint(const Point: TPointF; DY: Double): TPointF;
@@ -194,10 +194,9 @@ begin
     P:=FElements[I]; Row:=P.Row; AfterRow:=Row; if D.Elements[I]=#10 then Inc(AfterRow);
     Delta:=Shift[Row]; P.Y:=P.Y+Delta; P.BeforePosition:=ShiftPoint(P.BeforePosition,Delta);
     P.Center:=ShiftPoint(P.Center,Shift[AfterRow]); P.AfterPosition:=ShiftPoint(P.AfterPosition,Shift[AfterRow]);
-    CameraDelta:=(Top[Row]+Bottom[Row]-FMainFonts.Height)/2;
-    P.CameraBefore:=ShiftPoint(P.BeforePosition,CameraDelta);
-    CameraDelta:=(Top[AfterRow]+Bottom[AfterRow]-FMainFonts.Height)/2;
-    P.CameraCenter:=ShiftPoint(P.Center,CameraDelta); P.CameraAfter:=ShiftPoint(P.AfterPosition,CameraDelta);
+    // 行全体の中心へ寄せると、ルビのある行だけ本文が画面の下へずれる。
+    P.CameraBefore:=P.BeforePosition;
+    P.CameraCenter:=P.Center; P.CameraAfter:=P.AfterPosition;
     FElements[I]:=P;
   end;
   FBounds:=RectF(0,0,Max(S.Font.Size,MaxX),NewY[Rows-1]+FMainFonts.Height);

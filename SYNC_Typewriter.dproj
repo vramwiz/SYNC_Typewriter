@@ -1,4 +1,4 @@
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <PropertyGroup>
         <ProjectGuid>{D3D9E6E5-276A-4B70-838F-9920ACDD591E}</ProjectGuid>
         <ProjectVersion>20.4</ProjectVersion>
@@ -93,12 +93,19 @@
         <Manifest_File>(なし)</Manifest_File>
         <AppDPIAwarenessMode>none</AppDPIAwarenessMode>
         <DCC_ExeOutput>C:\ProgramData\aviutl2\Plugin\SYNC_Typewriter\</DCC_ExeOutput>
-        <Debugger_HostApplication>D:\aviutl2_v2.1.16\aviutl2.exe</Debugger_HostApplication>
+        <Debugger_HostApplication>D:\aviutl2_v2.1.17\aviutl2.exe</Debugger_HostApplication>
     </PropertyGroup>
     <ItemGroup>
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
+        <DCCReference Include="Source\Lib\MP3Decoder\MP3Decoder.pas"/>
+        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Types.pas"/>
+        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3BitStream.pas"/>
+        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Frame.pas"/>
+        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Huffman.pas"/>
+        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3ScaleFactors.pas"/>
+        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Layer3.pas"/>
         <DCCReference Include="Source\Lib\AviUtl2FilterTypes.pas"/>
         <DCCReference Include="Source\Lib\FilterTable\PluginFilterTable.pas"/>
         <DCCReference Include="Source\Common\Typewriter_Types.pas"/>
@@ -115,13 +122,6 @@
         <DCCReference Include="Source\UI\Typewriter_FontForm.pas"/>
         <DCCReference Include="Source\Plugin\Filter\Typewriter_Parameters.pas"/>
         <DCCReference Include="Source\Plugin\Filter\SYNC_Typewriter_FilterPlugin.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\MP3Decoder.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Types.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3BitStream.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Frame.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Huffman.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3ScaleFactors.pas"/>
-        <DCCReference Include="Source\Lib\MP3Decoder\Core\MP3Layer3.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
@@ -158,7 +158,7 @@
     <Import Project="$(APPDATA)\Embarcadero\$(BDSAPPDATABASEDIR)\$(PRODUCTVERSION)\UserTools.proj" Condition="Exists('$(APPDATA)\Embarcadero\$(BDSAPPDATABASEDIR)\$(PRODUCTVERSION)\UserTools.proj')"/>
     <Import Project="$(MSBuildProjectName).deployproj" Condition="Exists('$(MSBuildProjectName).deployproj')"/>
     <PropertyGroup Condition="'$(Config)'=='Debug' And '$(Platform)'=='Win64'">
-        <PreBuildEvent>cd /d &quot;$(MSBuildProjectDirectory)\Sounds&quot; &amp;&amp; &quot;$(BDS)\bin\brcc32.exe&quot; Typewriter_Sounds.rc</PreBuildEvent>
+        <PreBuildEvent/>
         <PreBuildEventIgnoreExitCode>False</PreBuildEventIgnoreExitCode>
         <PreLinkEvent/>
         <PreLinkEventIgnoreExitCode>False</PreLinkEventIgnoreExitCode>
@@ -167,7 +167,7 @@
         <PostBuildEventExecuteWhen>Always</PostBuildEventExecuteWhen>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Config)'=='Release' And '$(Platform)'=='Win64'">
-        <PreBuildEvent>cd /d &quot;$(MSBuildProjectDirectory)\Sounds&quot; &amp;&amp; &quot;$(BDS)\bin\brcc32.exe&quot; Typewriter_Sounds.rc</PreBuildEvent>
+        <PreBuildEvent/>
         <PreBuildEventIgnoreExitCode>False</PreBuildEventIgnoreExitCode>
         <PreLinkEvent/>
         <PreLinkEventIgnoreExitCode>False</PreLinkEventIgnoreExitCode>

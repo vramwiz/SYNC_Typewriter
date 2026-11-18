@@ -9,13 +9,26 @@
 # Copyright (c) 2026 VRAMの魔術師 / SPDX-License-Identifier: GPL-3.0-only
 $ErrorActionPreference = 'Stop'
 $packageName = 'SYNC_Typewriter'
+$releaseVersion = 'v1.0.0'
 $projectDir = Split-Path -Parent $PSScriptRoot
+
+function Get-FileSHA256([string]$Path) {
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try { return [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '') }
+        finally { $stream.Dispose() }
+    }
+    finally { $sha256.Dispose() }
+}
+
 if (-not $ReleaseDirectory) { $ReleaseDirectory = Join-Path $env:ProgramData "aviutl2\Plugin\$packageName" }
 $pluginName = "$packageName.auf2"
 $pluginPath = Join-Path $ReleaseDirectory $pluginName
 if (-not (Test-Path -LiteralPath $pluginPath -PathType Leaf)) {
     throw "Release plugin not found: $pluginPath. Build the Win64 Release configuration first."
 }
+$pluginPath = (Resolve-Path -LiteralPath $pluginPath).ProviderPath
 
 if (-not $XxhsumPath) {
     $XxhsumPath = Join-Path $projectDir 'Win64\Dependencies\xxHash-0.8.4\xxhsum.exe'
@@ -63,15 +76,11 @@ try {
         $copyEntry[0].to -cne "{pluginsDir}/$packageName") {
         throw 'The catalog install paths must match the ZIP root and plugin directory.'
     }
-    if (@($entry.version).Count -eq 0) { throw 'The catalog must contain a release version.' }
-    if ($entry.version[0].version -cne 'v1.0.0') {
-        throw 'The first public Typewriter version must be v1.0.0.'
+    if (@($entry.version).Count -ne 1 -or $entry.version[0].version -cne $releaseVersion) {
+        throw 'The initial Typewriter catalog must contain only v1.0.0.'
     }
-    $version = $catalog[0].version[-1]
-    if ($version.version -cnotmatch '^v[1-9][0-9]*\.[0-9]+\.[0-9]+$') {
-        throw 'The catalog must use a public v1.0.0-or-later version, not an internal development number.'
-    }
-    $publicVersion = $version.version.Substring(1)
+    $version = $entry.version[0]
+    $publicVersion = $releaseVersion.Substring(1)
     $releaseDate = [datetime]::MinValue
     if ([string]::IsNullOrWhiteSpace($version.version) -or
         @($entry.version | Where-Object version -ceq $version.version).Count -ne 1 -or
@@ -79,6 +88,9 @@ try {
             [Globalization.CultureInfo]::InvariantCulture,
             [Globalization.DateTimeStyles]::None, [ref]$releaseDate)) {
         throw 'The last catalog version must have a unique name and a valid yyyy-MM-dd release date.'
+    }
+    if ($releaseDate.Year -lt 1980 -or $releaseDate.Year -gt 2107) {
+        throw 'The release date must be within the ZIP timestamp range (1980-2107).'
     }
     $pluginEntry = @($version.file | Where-Object path -ceq "{pluginsDir}/$packageName/$pluginName")
     if (@($version.file).Count -ne 1 -or $pluginEntry.Count -ne 1) {
@@ -91,6 +103,7 @@ try {
 
     # Hash the same AUF2 bytes that will go into the ZIP.
     Copy-Item -LiteralPath $pluginPath -Destination $tempPlugin
+    $pluginSHA256 = Get-FileSHA256 $tempPlugin
     $binaryInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($tempPlugin)
     $binaryVersion = '{0}.{1}.{2}' -f $binaryInfo.FileMajorPart, $binaryInfo.FileMinorPart, $binaryInfo.FileBuildPart
     if ($binaryInfo.ProductName -cne $packageName -or $binaryInfo.ProductVersion -cne $publicVersion -or
@@ -138,14 +151,46 @@ try {
     }
     $zip = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
+        # 公開日の固定時刻を使い、同じ入力から同じZIPを生成する。
+        $zipTimestamp = [DateTimeOffset]::new($releaseDate.Year, $releaseDate.Month, $releaseDate.Day,
+            0, 0, 0, [TimeSpan]::Zero)
         foreach ($file in $packageFiles.GetEnumerator()) {
-            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $zip, $file.Value, "$packageName/$($file.Key)", [IO.Compression.CompressionLevel]::Optimal
-            ) | Out-Null
+            $archiveEntry = $zip.CreateEntry("$packageName/$($file.Key)", [IO.Compression.CompressionLevel]::Optimal)
+            $archiveEntry.LastWriteTime = $zipTimestamp
+            $sourceStream = [IO.File]::OpenRead($file.Value)
+            try {
+                $archiveStream = $archiveEntry.Open()
+                try { $sourceStream.CopyTo($archiveStream) }
+                finally { $archiveStream.Dispose() }
+            }
+            finally { $sourceStream.Dispose() }
         }
     }
     finally { $zip.Dispose() }
 
+    # ZIPを読み戻し、格納名・件数・実際の全ファイルを確定前に照合する。
+    $zip = [IO.Compression.ZipFile]::OpenRead($tempZip)
+    try {
+        if ($zip.Entries.Count -ne $packageFiles.Count) { throw 'ZIP file count mismatch.' }
+        foreach ($file in $packageFiles.GetEnumerator()) {
+            $packedEntries = @($zip.Entries | Where-Object FullName -ceq "$packageName/$($file.Key)")
+            if ($packedEntries.Count -ne 1) { throw "ZIP entry is missing or duplicated: $($file.Key)" }
+            $stream = $packedEntries[0].Open()
+            $sha256 = [Security.Cryptography.SHA256]::Create()
+            try {
+                $packedHash = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '')
+            }
+            finally { $sha256.Dispose(); $stream.Dispose() }
+            if ($packedHash -cne (Get-FileSHA256 $file.Value)) {
+                throw "ZIP content mismatch: $($file.Key)"
+            }
+        }
+    }
+    finally { $zip.Dispose() }
+
+    if ((Get-FileSHA256 $pluginPath) -cne $pluginSHA256) {
+        throw 'Release AUF2 changed during packaging. Run the batch again.'
+    }
     if ([IO.File]::ReadAllText($catalogPath) -cne $catalogSource) {
         throw 'Catalog changed during packaging. Run the batch again.'
     }
@@ -177,3 +222,5 @@ finally {
 
 Write-Output "Created $zipPath"
 Write-Output "Catalog $catalogPath ($($version.version), XXH3_128=$hash)"
+Write-Output "Release AUF2 SHA256=$pluginSHA256"
+Write-Output "ZIP SHA256=$(Get-FileSHA256 $zipPath)"

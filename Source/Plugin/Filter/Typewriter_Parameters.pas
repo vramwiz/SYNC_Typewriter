@@ -22,10 +22,11 @@ var
   Tracks: array[0..10] of TFILTER_ITEM_TRACK;
   TimingTracks: array[0..1] of TFILTER_ITEM_TRACK2;
   TransitionTrack: TFILTER_ITEM_TRACK2;
-  ModeItem, StrikeItem: TFILTER_ITEM_SELECT;
+  ModeItem, StrikeItem, NewlineItem: TFILTER_ITEM_SELECT;
   CompletionItem,DirectionItem,RubyAlignItem: TFILTER_ITEM_SELECT;
   ModeOptions: array[0..2] of TFILTER_ITEM_SELECT_ITEM;
   StrikeOptions: array[0..2] of TFILTER_ITEM_SELECT_ITEM;
+  NewlineOptions: array[0..2] of TFILTER_ITEM_SELECT_ITEM;
   CompletionOptions: array[0..10] of TFILTER_ITEM_SELECT_ITEM;
   DirectionOptions: array[0..4] of TFILTER_ITEM_SELECT_ITEM;
   RubyAlignOptions: array[0..3] of TFILTER_ITEM_SELECT_ITEM;
@@ -51,6 +52,7 @@ begin
   Result.Transparency:=SafeNumber(Tracks[4].Value,0,0,100);
   Result.PrintInterval:=SafeNumber(TimingTracks[0].Value,0.1,0.001,10);
   Result.NewlineInterval:=SafeNumber(TimingTracks[1].Value,0.5,0,30);
+  if NewlineItem.Value=Ord(nmNone) then Result.NewlineMode:=nmNone;
   Result.Transition:=SafeNumber(TransitionTrack.Value,0,0,30);
   Result.Wear:=SafeNumber(Tracks[8].Value,12,0,100); Result.Misalignment:=SafeNumber(Tracks[9].Value,8,0,100);
   Result.Volume:=SafeNumber(Tracks[10].Value,50,0,100);
@@ -105,6 +107,9 @@ begin
   // 保存済み項目名は維持し、グループで秒単位を明示する。
   AddGroup(Groups[1],'印字（速度は秒単位）',1);
   AddTrack2(TimingTracks[0],'印字速度',0.1,0.001,10,0.001,0.02);
+  NewlineOptions[0].Name:='紙送り'; NewlineOptions[0].Value:=Ord(nmPaperFeed);
+  NewlineOptions[1].Name:='なし'; NewlineOptions[1].Value:=Ord(nmNone);
+  AddSelect(NewlineItem,'改行演出',Ord(nmPaperFeed),@NewlineOptions[0]);
   AddTrack2(TimingTracks[1],'改行速度',0.5,0,30,0.001,0.05); AddCheck(FollowItem,'印字位置追従',1);
   AddTrack2(TransitionTrack,'拡大切替時間',0,0,30,0.01,0.1);
   TransitionTrack.ZeroDisplay:='自動';

@@ -3,7 +3,7 @@
         "id":  "VRAMWIZ.SYNC_Typewriter",
         "name":  "タイプライター演出",
         "type":  "フィルタプラグイン",
-        "summary":  "日本語・ルビ対応のタイプライター文字演出。印字位置への追従、完成時のスムーズ移行・飛び込み縮小、内蔵効果音に対応",
+        "summary":  "日本語・ルビ対応のタイプライター文字演出。本文への追従、紙送り／なしを選べる改行演出、10種類の完成演出、内蔵打鍵音・改行音に対応",
         "description":  "https://raw.githubusercontent.com/vramwiz/SYNC_Typewriter/refs/heads/main/README.md",
         "author":  "VRAMの魔術師",
         "repoURL":  "https://github.com/vramwiz/SYNC_Typewriter/",
@@ -104,7 +104,7 @@
                             "file":  [
                                          {
                                              "path":  "{pluginsDir}/SYNC_Typewriter/SYNC_Typewriter.auf2",
-                                             "XXH3_128":  "cb4491181b6069003daf976ae1895826"
+                                             "XXH3_128":  "cf5fefa26231f82833b3a6968e093bd2"
                                          }
                                      ]
                         }
