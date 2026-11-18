@@ -18,7 +18,7 @@
 - **Syncroh2 / SYNC_Lyrics**: `PluginFilterTable.pas` の登録基盤の由来。
 - **Aul2AudioFilter**: 対象エフェクトの通常項目へ設定を反映する方式の由来。
 
-setupはユーザー指示により、SYNC_AutoWriting内のWeatherFX用5ファイルをそのままコピーしたものです。SYNC_Typewriterの正式配布物ではありません。
+配布ZIP作成処理はSYNC_AutoWritingの形式を参考にし、SYNC_Typewriter用の本体・説明書・ライセンスを梱包します。
 
 ## MP3デコーダー
 

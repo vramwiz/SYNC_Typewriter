@@ -1,0 +1,113 @@
+[
+    {
+        "id":  "VRAMWIZ.SYNC_Typewriter",
+        "name":  "タイプライター演出",
+        "type":  "フィルタプラグイン",
+        "summary":  "日本語・ルビ対応のタイプライター文字演出。印字位置への追従、完成時のスムーズ移行・飛び込み縮小、内蔵効果音に対応",
+        "description":  "https://raw.githubusercontent.com/vramwiz/SYNC_Typewriter/refs/heads/main/README.md",
+        "author":  "VRAMの魔術師",
+        "repoURL":  "https://github.com/vramwiz/SYNC_Typewriter/",
+        "licenses":  [
+                         {
+                             "type":  "GPL-3.0",
+                             "isCustom":  false,
+                             "copyrights":  [
+                                                {
+                                                    "years":  "2026",
+                                                    "holder":  "VRAMの魔術師"
+                                                }
+                                            ],
+                             "licenseBody":  null
+                         }
+                     ],
+        "tags":  [
+                     "文字",
+                     "タイプライター",
+                     "ルビ",
+                     "映像演出"
+                 ],
+        "dependencies":  [
+
+                         ],
+        "images":  [
+
+                   ],
+        "installer":  {
+                          "source":  {
+                                         "direct":  null,
+                                         "github":  {
+                                                        "owner":  "vramwiz",
+                                                        "repo":  "SYNC_Typewriter",
+                                                        "pattern":  "^SYNC_Typewriter\\.zip$"
+                                                    }
+                                     },
+                          "install":  [
+                                          {
+                                              "action":  "download"
+                                          },
+                                          {
+                                              "action":  "extract"
+                                          },
+                                          {
+                                              "action":  "copy",
+                                              "from":  "{tmp}/SYNC_Typewriter",
+                                              "to":  "{pluginsDir}/SYNC_Typewriter"
+                                          }
+                                      ],
+                          "uninstall":  [
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/SYNC_Typewriter.auf2"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/README.md"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/LICENSE"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/THIRD_PARTY_NOTICES.md"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/ThirdParty/LICENSE.AviUtl2-SDK.txt"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/ThirdParty/MP3Decoder/LICENSE.md"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/ThirdParty/MP3Decoder/LICENSE.minimp3.txt"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/ThirdParty/MP3Decoder/LICENSE.SYNC_RhythmShooter.txt"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/ThirdParty/MP3Decoder/TYPEWRITER_CHANGES.md"
+                                            },
+                                            {
+                                                "action":  "delete",
+                                                "path":  "{pluginsDir}/SYNC_Typewriter/Sample/ruby_completion_demo.gif"
+                                            }
+                                        ]
+                      },
+        "version":  [
+                        {
+                            "version":  "v1.0.0",
+                            "release_date":  "2026-11-18",
+                            "file":  [
+                                         {
+                                             "path":  "{pluginsDir}/SYNC_Typewriter/SYNC_Typewriter.auf2",
+                                             "XXH3_128":  "eb6e6f143bcd5b643ace193837642bce"
+                                         }
+                                     ]
+                        }
+                    ]
+    }
+]

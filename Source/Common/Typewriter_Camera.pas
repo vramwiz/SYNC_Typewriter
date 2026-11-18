@@ -17,10 +17,12 @@ type
 // 倍率は百分率。ManualSeconds=0は倍率差・画面内移動量に応じた自動時間。
 function CompletionView(Elapsed, PrintPercent, FinalPercent, ManualSeconds: Double;
   const StartFocus, FinalFocus: TPointF; Width, Height: Integer): TTypewriterView;
-// Bounds全体が画面外に収まる位置から、完成倍率・完成座標へ飛び込む。
-function FlyInView(Elapsed, FinalPercent, ManualSeconds, StartRatio: Double;
-  Direction: TFlyDirection; const Bounds: TRectF; const FinalFocus: TPointF; Width,Height: Integer;
-  AnchorX,AnchorY: Double): TTypewriterView;
+// 完成した文章の中心を固定し、倍率だけを変える。印字中の追従座標は受け取らない。
+function CenterZoomView(Elapsed, FinalPercent, ManualSeconds, StartRatio: Double;
+  const Center: TPointF; FromBack: Boolean=False): TTypewriterView;
+// 完成倍率を維持し、画面pxの開始差分から完成位置へ移動する。
+function MoveView(Elapsed, FinalPercent, ManualSeconds, StartX,StartY: Double;
+  const Center: TPointF; Width,Height: Integer): TTypewriterView;
 
 implementation
 
@@ -67,37 +69,56 @@ begin
   Result.OffsetY:=-StartFocus.Y*A*(1-Blend)-FinalFocus.Y*B*Blend;
 end;
 
-function FlyInView(Elapsed, FinalPercent, ManualSeconds, StartRatio: Double;
-  Direction: TFlyDirection; const Bounds: TRectF; const FinalFocus: TPointF; Width,Height: Integer;
-  AnchorX,AnchorY: Double): TTypewriterView;
-var A,B,Ratio,CX,CY,SX,SY,EX,EY,Margin,U,Ease,Blend,Travel: Double;
+function CenterZoomView(Elapsed, FinalPercent, ManualSeconds, StartRatio: Double;
+  const Center: TPointF; FromBack: Boolean): TTypewriterView;
+var A,B,Ratio,U,Ease: Double;
 begin
   Result:=Default(TTypewriterView); B:=SafeNumber(FinalPercent,100,0,2000)/100;
-  Ratio:=SafeNumber(StartRatio,4,1,10); A:=B*Ratio;
-  CX:=FinalFocus.X; CY:=FinalFocus.Y;
-  SX:=-CX*A; SY:=-CY*A; EX:=-CX*B; EY:=-CY*B;
-  Margin:=Max(24,Min(Width,Height)*0.05);
-  case Direction of
-    fdRight: SX:=Width+Margin-AnchorX-Bounds.Left*A;
-    fdLeft: SX:=-Margin-AnchorX-Bounds.Right*A;
-    fdTop: SY:=-Margin-AnchorY-Bounds.Bottom*A;
-    fdBottom: SY:=Height+Margin-AnchorY-Bounds.Top*A;
-  end;
+  Ratio:=SafeNumber(StartRatio,4,1,10); if FromBack then Ratio:=1/Ratio;
+  A:=B*Ratio;
   Result.Duration:=SafeNumber(ManualSeconds,0,0,30);
   if Result.Duration=0 then
   begin
-    Travel:=Hypot(SX-EX,SY-EY)/Max(1,Hypot(Width,Height));
-    Result.Duration:=EnsureRange(0.55+0.2*Ln(Ratio)+0.25*Ln(1+Travel),0.6,3.0);
+    if Abs(A-B)<1E-12 then Result.Duration:=0
+    else Result.Duration:=EnsureRange(0.6+0.3*Abs(Ln(Ratio))/Ln(2),0.6,3.0);
   end;
-  if Elapsed>=Result.Duration then
-  begin Result.Scale:=B; Result.OffsetX:=EX; Result.OffsetY:=EY; Result.Progress:=1; Exit end;
-  if Elapsed<=0 then
-  begin Result.Scale:=A; Result.OffsetX:=SX; Result.OffsetY:=SY; Exit end;
-  U:=EnsureRange(Elapsed/Result.Duration,0.0,1.0); Ease:=1-Power(1-U,3);
-  if (A>0) and (B>0) and (Abs(A-B)>1E-12) then
-  begin Result.Scale:=Exp(Ln(A)+(Ln(B)-Ln(A))*Ease); Blend:=(Result.Scale-A)/(B-A) end
-  else begin Result.Scale:=A+(B-A)*Ease; Blend:=Ease end;
-  Result.Progress:=Blend; Result.OffsetX:=SX+(EX-SX)*Blend; Result.OffsetY:=SY+(EY-SY)*Blend;
+  if (Elapsed>=Result.Duration) or (Result.Duration=0) then
+  begin Result.Scale:=B; Result.Progress:=1 end
+  else if Elapsed<=0 then Result.Scale:=A
+  else
+  begin
+    U:=EnsureRange(Elapsed/Result.Duration,0.0,1.0);
+    Ease:=U*U*U*(10+U*(-15+6*U));
+    if (A>0) and (B>0) then Result.Scale:=Exp(Ln(A)+(Ln(B)-Ln(A))*Ease)
+    else Result.Scale:=A+(B-A)*Ease;
+    Result.Progress:=Ease;
+  end;
+  // 毎時刻で文章の中心を同じ画面座標へ写す。パン用の座標補間を混ぜない。
+  Result.OffsetX:=-Center.X*Result.Scale; Result.OffsetY:=-Center.Y*Result.Scale;
+end;
+
+function MoveView(Elapsed, FinalPercent, ManualSeconds, StartX,StartY: Double;
+  const Center: TPointF; Width,Height: Integer): TTypewriterView;
+var SX,SY,Travel,U,Ease: Double;
+begin
+  Result:=Default(TTypewriterView);
+  Result.Scale:=SafeNumber(FinalPercent,100,0,2000)/100;
+  SX:=SafeNumber(StartX,0,-16384,16384); SY:=SafeNumber(StartY,600,-16384,16384);
+  Result.Duration:=SafeNumber(ManualSeconds,0,0,30);
+  if Result.Duration=0 then
+  begin
+    Travel:=Hypot(SX,SY)/Max(1,Hypot(Width,Height));
+    if Travel<=1E-12 then Result.Duration:=0
+    else Result.Duration:=EnsureRange(0.6+0.6*Ln(1+Travel),0.6,3.0);
+  end;
+  if (Elapsed>=Result.Duration) or (Result.Duration=0) then Ease:=1
+  else if Elapsed<=0 then Ease:=0
+  else
+  begin U:=EnsureRange(Elapsed/Result.Duration,0.0,1.0); Ease:=U*U*U*(10+U*(-15+6*U)) end;
+  Result.Progress:=Ease;
+  // 移動量は画面pxのまま加える。文字サイズやカメラ倍率で拡大しない。
+  Result.OffsetX:=-Center.X*Result.Scale+SX*(1-Ease);
+  Result.OffsetY:=-Center.Y*Result.Scale+SY*(1-Ease);
 end;
 
 end.

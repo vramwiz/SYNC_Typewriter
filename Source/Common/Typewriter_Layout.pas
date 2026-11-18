@@ -56,11 +56,14 @@ begin
 end;
 
 procedure TTypewriterLayout.Build(const S: TTypewriterSettings; const D: TTypewriterDocument);
-var I,J,Row,Rows,Last,AfterRow: Integer; X,Y,MaxX,StepY,Advance: Double;
+var I,J,Row,Rows,Last,AfterRow,FirstParent,LastParent,FirstRuby,LastRuby: Integer;
+  X,Y,MaxX,StepY,Advance: Double;
   P,Q: TPlacedElement; Span: TRubySpan; RText: TArray<string>; G: TTypewriterGlyph;
   RubyList: TList<TPlacedElement>; Local: TArray<TPlacedElement>;
   Top,Bottom,OldY,NewY,Shift: TArray<Double>;
   L,R,AnchorTop,RubyWidth,Fit,Gap,Extra,Left,CellTop,Delta,CameraDelta: Double;
+  ParentL,ParentR,RubyL,RubyR,FirstInk,LastInk,FirstCenter,LastCenter,
+    ParentFirstCenter,ParentLastCenter,CenterSpan,TargetSpan: Double;
   function ShiftPoint(const Point: TPointF; DY: Double): TPointF;
   begin Result:=PointF(Point.X,Point.Y+DY) end;
 begin
@@ -97,28 +100,77 @@ begin
       Row:=FElements[Span.StartIndex].Row; P:=FElements[Span.StartIndex]; Q:=FElements[Last];
       L:=P.BeforePosition.X; R:=Q.BeforePosition.X+Q.Glyph.Advance;
       AnchorTop:=OldY[Row]+FMainFonts.Height;
+      FirstParent:=-1; LastParent:=-1; ParentL:=1E20; ParentR:=-1E20;
       for I:=Span.StartIndex to Last do
-        if FElements[I].Glyph.Height>0 then AnchorTop:=Min(AnchorTop,FElements[I].Y);
+        if (FElements[I].Glyph.Width>0) and (FElements[I].Glyph.Height>0) then
+        begin
+          AnchorTop:=Min(AnchorTop,FElements[I].Y);
+          if FirstParent<0 then FirstParent:=I; LastParent:=I;
+          ParentL:=Min(ParentL,FElements[I].X);
+          ParentR:=Max(ParentR,FElements[I].X+FElements[I].Glyph.Width);
+        end;
       RText:=TextElements(Span.Reading); SetLength(Local,Length(RText)); RubyWidth:=0;
+      FirstRuby:=-1; LastRuby:=-1; RubyL:=1E20; RubyR:=-1E20;
       for I:=0 to High(RText) do
       begin
         G:=FRubyFonts.Glyph(RText[I]); Local[I]:=Default(TPlacedElement);
         Local[I].Glyph:=G; Local[I].X:=RubyWidth;
+        if (G.Width>0) and (G.Height>0) then
+        begin
+          if FirstRuby<0 then FirstRuby:=I; LastRuby:=I;
+          RubyL:=Min(RubyL,RubyWidth+G.OriginX);
+          RubyR:=Max(RubyR,RubyWidth+G.OriginX+G.Width);
+        end;
         RubyWidth:=RubyWidth+Max(S.Ruby.Font.Size*0.1,G.Advance+S.Ruby.Font.LetterSpacing);
       end;
       if Length(Local)=0 then Continue;
       RubyWidth:=Max(1,RubyWidth-S.Ruby.Font.LetterSpacing); Fit:=1;
       if S.Ruby.FitWidth then Fit:=Min(1,Max(1,R-L)/RubyWidth);
       Gap:=Max(2,S.Font.Size*0.08); Extra:=0;
-      case S.Ruby.Alignment of
-        raLeft: Left:=L;
-        raRight: Left:=R-RubyWidth*Fit;
-        raDistribute:
-          begin
-            Left:=L;
-            if Length(Local)>1 then Extra:=Max(0,(R-L-RubyWidth*Fit)/(Length(Local)-1));
+      Left:=L+(R-L-RubyWidth*Fit)/2;
+      // 自然幅は従来どおり。追加2モードは、マスクの実際の字面を基準にする。
+      if (S.Ruby.Alignment<>raNatural) and (FirstParent>=0) and (FirstRuby>=0) then
+      begin
+        Fit:=1;
+        if S.Ruby.FitWidth then Fit:=Min(1,(ParentR-ParentL)/Max(1,RubyR-RubyL));
+        Left:=(ParentL+ParentR-(RubyL+RubyR)*Fit)/2;
+        FirstInk:=Local[FirstRuby].X+Local[FirstRuby].Glyph.OriginX;
+        LastInk:=Local[LastRuby].X+Local[LastRuby].Glyph.OriginX+Local[LastRuby].Glyph.Width;
+        if LastRuby>FirstRuby then
+          case S.Ruby.Alignment of
+            raEdges:
+              if (LastInk>FirstInk) and ((LastInk-FirstInk)*Fit<=ParentR-ParentL+1E-9) then
+              begin
+                Extra:=Max(0,(ParentR-ParentL-(LastInk-FirstInk)*Fit)/(LastRuby-FirstRuby));
+                Left:=ParentL-FirstInk*Fit-FirstRuby*Extra;
+              end;
+            raParentCenters:
+              if LastParent>FirstParent then
+              begin
+                ParentFirstCenter:=FElements[FirstParent].X+FElements[FirstParent].Glyph.Width/2;
+                ParentLastCenter:=FElements[LastParent].X+FElements[LastParent].Glyph.Width/2;
+                FirstCenter:=FirstInk+Local[FirstRuby].Glyph.Width/2;
+                LastCenter:=LastInk-Local[LastRuby].Glyph.Width/2;
+                CenterSpan:=LastCenter-FirstCenter; TargetSpan:=ParentLastCenter-ParentFirstCenter;
+                if (CenterSpan>0) and (TargetSpan>0) then
+                begin
+                  if S.Ruby.FitWidth then
+                  begin
+                    Fit:=Min(Fit,TargetSpan/CenterSpan);
+                    Fit:=Min(Fit,2*(ParentFirstCenter-ParentL)/Local[FirstRuby].Glyph.Width);
+                    Fit:=Min(Fit,2*(ParentR-ParentLastCenter)/Local[LastRuby].Glyph.Width);
+                  end;
+                  Left:=(ParentL+ParentR-(RubyL+RubyR)*Fit)/2;
+                  if CenterSpan*Fit<=TargetSpan+1E-9 then
+                  begin
+                    Extra:=Max(0,(TargetSpan-CenterSpan*Fit)/(LastRuby-FirstRuby));
+                    Left:=ParentFirstCenter-FirstCenter*Fit-FirstRuby*Extra;
+                  end;
+                end;
+              end;
           end;
-      else Left:=L+(R-L-RubyWidth*Fit)/2 end;
+        // 読み1文字、親1文字の中心合わせ、長い読みの縮小OFFは自然な中央配置。
+      end;
       CellTop:=AnchorTop-Gap-FRubyFonts.Height*Fit+S.Ruby.YOffset;
       for I:=0 to High(Local) do
       begin

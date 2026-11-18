@@ -55,4 +55,7 @@ exports
   GetFilterPluginTable name 'GetFilterPluginTable';
 
 begin
+  // ホストが作成済みの映像・音声スレッドでも、DLL自身のRTLメモリ管理を同期する。
+  // DLL内でBeginThreadを呼ばないため、IsMultiThreadは自動では有効にならない。
+  System.IsMultiThread:=True;
 end.

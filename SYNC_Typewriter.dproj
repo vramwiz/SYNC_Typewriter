@@ -45,15 +45,17 @@
         <DCC_UnitSearchPath>.\Source\Common;.\Source\Lib;.\Source\Lib\FilterTable;.\Source\Plugin\Filter;.\Source\UI;.\Source\Lib\MP3Decoder;.\Source\Lib\MP3Decoder\Core;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
         <SanitizedProjectName>SYNC_Typewriter</SanitizedProjectName>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
-        <VerInfo_MajorVer>0</VerInfo_MajorVer>
-        <VerInfo_MinorVer>2</VerInfo_MinorVer>
+        <VerInfo_MajorVer>1</VerInfo_MajorVer>
+        <VerInfo_MinorVer>0</VerInfo_MinorVer>
         <VerInfo_Release>0</VerInfo_Release>
         <VerInfo_Build>0</VerInfo_Build>
         <VerInfo_DLL>true</VerInfo_DLL>
+        <VerInfo_Debug>false</VerInfo_Debug>
         <VerInfo_Locale>1041</VerInfo_Locale>
-        <VerInfo_Keys>CompanyName=VRAMの魔術師;FileDescription=タイプライター演出;FileVersion=0.2.0.0;InternalName=SYNC_Typewriter;OriginalFilename=SYNC_Typewriter.auf2;ProductName=SYNC_Typewriter;ProductVersion=0.2.0.0;LegalCopyright=Copyright (c) 2026 VRAMの魔術師</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=VRAMの魔術師;FileDescription=タイプライター演出;FileVersion=1.0.0.0;InternalName=SYNC_Typewriter;OriginalFilename=SYNC_Typewriter.auf2;ProductName=SYNC_Typewriter;ProductVersion=1.0.0;LegalCopyright=Copyright (c) 2026 VRAMの魔術師</VerInfo_Keys>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_1)'!=''">
+        <VerInfo_Debug>true</VerInfo_Debug>
         <DCC_DebugDCUs>true</DCC_DebugDCUs>
         <DCC_DebugInfoInExe>true</DCC_DebugInfoInExe>
         <DCC_IntegerOverflowCheck>true</DCC_IntegerOverflowCheck>

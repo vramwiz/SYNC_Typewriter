@@ -9,16 +9,16 @@ interface
 uses System.SysUtils, AviUtl2FilterTypes;
 
 const
-  TW_VERSION = '0.2.0';
+  TW_VERSION = '1.0.0';
   TW_MAX_TEXT = 16384;
   TW_MAX_PIXELS = 33554432;
 
 type
   TDisplayMode = (dmText, dmMachine);
   TStrikeMode = (smNone, smSimple);
-  TCompletionMode = (cmSmooth, cmFlyIn);
+  TCompletionMode = (cmSmooth, cmFromFront, cmFromBack, cmMove);
   TFlyDirection = (fdRight, fdLeft, fdTop, fdBottom);
-  TRubyAlignment = (raLeft, raCenter, raRight, raDistribute);
+  TRubyAlignment = (raNatural, raEdges, raParentCenters);
   TFontSettings = record
     Name: string;
     Size, LetterSpacing, LineSpacing: Double;
@@ -37,8 +37,9 @@ type
     Display: TDisplayMode;
     Strike: TStrikeMode;
     Completion: TCompletionMode;
-    FlyDirection: TFlyDirection;
-    FlyStartRatio: Double;
+    FlyDirection: TFlyDirection; // 旧保存値との互換用。完成演出の描画には使用しない。
+    FlyStartRatio: Double; // 保存項目「飛び込み開始倍率」。手前は倍率、奥は逆数。
+    StartX, StartY: Double; // 移動演出専用。完成位置からの画面上のpx差分。
     X, Y, PrintScale, FinalScale, Transparency: Double;
     PrintInterval, NewlineInterval, Transition, Wear, Misalignment, Volume: Double;
     Follow, Sound: Boolean;
@@ -49,6 +50,8 @@ type
 function DefaultFontSettings: TFontSettings;
 function DefaultTypewriterSettings: TTypewriterSettings;
 function SafeNumber(Value, Fallback, Minimum, Maximum: Double): Double;
+function RubyAlignmentValue(Alignment: TRubyAlignment): Integer;
+function ReadRubyAlignment(Value: Integer): TRubyAlignment;
 function FontSettingsJSON(const F: TFontSettings): string;
 procedure ReadFontSettingsJSON(const JSON: string; var F: TFontSettings; MinimumSize: Double=8);
 function TypographyJSON(const S: TTypewriterSettings): string;
@@ -75,6 +78,23 @@ begin
   Result.LetterSpacing := 3; Result.LineSpacing := 20;
 end;
 
+function RubyAlignmentValue(Alignment: TRubyAlignment): Integer;
+begin
+  case Alignment of
+    raEdges: Result:=3;
+    raParentCenters: Result:=4;
+  else Result:=1 end;
+end;
+
+function ReadRubyAlignment(Value: Integer): TRubyAlignment;
+begin
+  // 従来の中央=1、均等割り=3を継承する。旧左/右は自然幅へ移行する。
+  case Value of
+    3: Result:=raEdges;
+    4: Result:=raParentCenters;
+  else Result:=raNatural end;
+end;
+
 function DefaultTypewriterSettings: TTypewriterSettings;
 begin
   Result := Default(TTypewriterSettings);
@@ -82,8 +102,9 @@ begin
   Result.Font := DefaultFontSettings;
   Result.Ruby.Font:=Result.Font; Result.Ruby.Font.Size:=26;
   Result.Ruby.Font.LetterSpacing:=0; Result.Ruby.Font.LineSpacing:=0;
-  Result.Ruby.Enabled:=True; Result.Ruby.FitWidth:=True; Result.Ruby.Alignment:=raCenter;
+  Result.Ruby.Enabled:=True; Result.Ruby.FitWidth:=True; Result.Ruby.Alignment:=raNatural;
   Result.FlyStartRatio:=4; Result.FlyDirection:=fdRight;
+  Result.StartX:=0; Result.StartY:=600;
   Result.Display := dmText; Result.Strike := smSimple;
   Result.PrintScale := 350; Result.FinalScale := 100;
   Result.PrintInterval := 0.1; Result.NewlineInterval := 0.5;

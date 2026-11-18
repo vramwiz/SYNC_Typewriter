@@ -46,14 +46,16 @@ def main():
 
     frames = []
     for index in range(100):
-        frame = Image.new("RGB", (960, 320), "#183031")
+        frame = Image.new("RGB", (960, 640), "#183031")
         draw = ImageDraw.Draw(frame)
-        draw.text((16, 9), "ルビ / スムーズ移行（初期値）", font=font, fill="#f3efdd")
-        draw.text((496, 9), "ルビ / 飛び込み縮小（右から）", font=font, fill="#f3efdd")
-        for column, prefix in enumerate(("text", "fly")):
+        labels = ("スムーズ移行（初期値）", "手前から（中心固定）",
+                  "奥から（中心固定）", "移動 / 開始X=0・開始Y=600")
+        for cell, prefix in enumerate(("text", "zoom", "back", "move")):
+            x, y = (cell % 2) * 480, (cell // 2) * 320
+            draw.text((x + 16, y + 9), labels[cell], font=font, fill="#f3efdd")
             image = composite(args.source / "Frames" / f"{prefix}_{index:03d}.png")
-            frame.paste(image.resize((480, 270), Image.Resampling.LANCZOS), (column * 480, 38))
-        draw.rectangle((0, 314, int((index + 1) / 100 * 960), 319), fill="#bfa16c")
+            frame.paste(image.resize((480, 270), Image.Resampling.LANCZOS), (x, y + 38))
+        draw.rectangle((0, 634, int((index + 1) / 100 * 960), 639), fill="#bfa16c")
         frames.append(frame)
     frames[0].save(args.destination / "ruby_completion_demo.gif", save_all=True,
                    append_images=frames[1:], duration=50, loop=0, optimize=False)

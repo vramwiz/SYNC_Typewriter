@@ -165,8 +165,8 @@ end;
 procedure TTypewriterRenderer.Render(const Input: TTypewriterPixels; Width,Height: Integer;
   Time: Double; const S: TTypewriterSettings; var Output: TTypewriterPixels);
 var Last,I,Latest,BeforeLast: Integer; Focus,Camera,Center,StartFocus: TPointF;
-  Age,EventAge,Margin,BeforeTime,Elapsed,Hold,FlyTime: Double;
-  View: TTypewriterView; RubyStyle: TTypewriterSettings; FlyBounds: TRectF;
+  Age,EventAge,Margin,BeforeTime,Elapsed: Double;
+  View: TTypewriterView; RubyStyle: TTypewriterSettings;
 begin
   if (Width<=0) or (Height<=0) or (Int64(Width)*Height>TW_MAX_PIXELS) then
     raise ERangeError.Create('画像サイズが範囲外です。');
@@ -187,28 +187,11 @@ begin
     if S.Follow then Camera:=FocusAt(BeforeTime,BeforeLast,True);
     Elapsed:=Time-FTimeline.Duration;
     case S.Completion of
-      cmFlyIn:
-        begin
-          Hold:=0.12; if S.Transition>0 then Hold:=Min(Hold,S.Transition*0.2);
-          if Elapsed<Hold then View:=CompletionView(0,S.PrintScale,S.FinalScale,1,Camera,Center,Width,Height)
-          else
-          begin
-            FlyTime:=0; if S.Transition>0 then FlyTime:=S.Transition-Hold;
-            FlyBounds:=FBounds;
-            if S.Display=dmMachine then
-            begin
-              Margin:=S.Font.Size*0.8;
-              FlyBounds.Inflate(Margin,Margin);
-              FlyBounds.Left:=Min(FlyBounds.Left,Min(StartFocus.X,Focus.X)-S.Font.Size*7.4);
-              FlyBounds.Right:=Max(FlyBounds.Right,Max(StartFocus.X,Focus.X)+S.Font.Size*7.4);
-              FlyBounds.Bottom:=Max(FlyBounds.Bottom,Max(StartFocus.Y,Focus.Y)+S.Font.Size*3.7);
-            end;
-            View:=FlyInView(Elapsed-Hold,S.FinalScale,FlyTime,S.FlyStartRatio,S.FlyDirection,
-              FlyBounds,Center,Width,Height,Width/2+S.X,Height/2+S.Y);
-          end;
-        end;
+      cmFromFront: View:=CenterZoomView(Elapsed,S.FinalScale,S.Transition,S.FlyStartRatio,Center);
+      cmFromBack: View:=CenterZoomView(Elapsed,S.FinalScale,S.Transition,S.FlyStartRatio,Center,True);
+      cmMove: View:=MoveView(Elapsed,S.FinalScale,S.Transition,S.StartX,S.StartY,Center,Width,Height);
     else View:=CompletionView(Elapsed,S.PrintScale,S.FinalScale,S.Transition,Camera,Center,Width,Height) end;
-    if S.Follow then Focus:=PointF(StartFocus.X+(Focus.X-StartFocus.X)*View.Progress,
+    if S.Follow and (S.Completion=cmSmooth) then Focus:=PointF(StartFocus.X+(Focus.X-StartFocus.X)*View.Progress,
       StartFocus.Y+(Focus.Y-StartFocus.Y)*View.Progress);
   end;
   if View.Scale<=0 then Exit;

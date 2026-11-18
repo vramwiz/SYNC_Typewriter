@@ -35,6 +35,11 @@ type
   TSamples = TArray<Single>;
   PStrikeOptions = ^TStrikeOptions;
   TStrikeOptions = array[0..2] of TFILTER_ITEM_SELECT_ITEM;
+  PRubyOptions = ^TRubyOptions;
+  TRubyOptions = array[0..3] of TFILTER_ITEM_SELECT_ITEM;
+  PCompletionOptions = ^TCompletionOptions;
+  TCompletionOptions = array[0..4] of TFILTER_ITEM_SELECT_ITEM;
+  PHideRule = ^TFILTER_ITEM_HIDE_RULE;
 
 const
   TRACK_NAMES: array[0..10] of string = ('X座標','Y座標','印字中拡大率','完成時拡大率',
@@ -47,6 +52,7 @@ var
   CompletionItem,DirectionItem,RubyAlignItem: PFILTER_ITEM_SELECT;
   RubyEnabledItem,RubyFitItem: PFILTER_ITEM_CHECK;
   RubyYOffsetItem,FlyRatioItem: PFILTER_ITEM_TRACK;
+  StartXItem,StartYItem: PFILTER_ITEM_TRACK;
   FollowItem,SoundItem: PFILTER_ITEM_CHECK;
   ColorItem: PFILTER_ITEM_COLOR;
   Tracks: array[0..10] of PFILTER_ITEM_TRACK;
@@ -119,9 +125,10 @@ begin
   FollowItem^.Value:=Ord(S.Follow); SoundItem^.Value:=Ord(S.Sound);
   ColorItem^.R:=S.R; ColorItem^.G:=S.G; ColorItem^.B:=S.B;
   CompletionItem^.Value:=Ord(S.Completion); DirectionItem^.Value:=Ord(S.FlyDirection);
-  RubyAlignItem^.Value:=Ord(S.Ruby.Alignment); RubyEnabledItem^.Value:=Ord(S.Ruby.Enabled);
+  RubyAlignItem^.Value:=RubyAlignmentValue(S.Ruby.Alignment); RubyEnabledItem^.Value:=Ord(S.Ruby.Enabled);
   RubyFitItem^.Value:=Ord(S.Ruby.FitWidth); RubyYOffsetItem^.Value:=S.Ruby.YOffset;
   FlyRatioItem^.Value:=S.FlyStartRatio;
+  StartXItem^.Value:=S.StartX; StartYItem^.Value:=S.StartY;
 end;
 
 function Render(Time: Double): TTypewriterPixels;
@@ -185,8 +192,12 @@ begin
     if Name='表示方式' then ModeItem:=P^;
     if Name='打鍵演出' then StrikeItem:=P^;
     if Name='完成時演出' then CompletionItem:=P^;
-    if Name='飛び込み方向' then DirectionItem:=P^;
+    if (Name='飛び込み方向') and (Kind='select') then DirectionItem:=P^;
+    if (Name='飛び込み方向') and (Kind='hiderule') then
+      Check(PHideRule(P^)^.ConditionName=nil,'Legacy direction is hidden');
     if Name='飛び込み開始倍率' then FlyRatioItem:=P^;
+    if Name='開始X' then StartXItem:=P^;
+    if Name='開始Y' then StartYItem:=P^;
     if Name='ルビ表示' then RubyEnabledItem:=P^;
     if Name='ルビを親文字幅に収める' then RubyFitItem:=P^;
     if Name='ルビ横揃え' then RubyAlignItem:=P^;
@@ -198,13 +209,32 @@ begin
     for I:=0 to High(Tracks) do if (Name=TRACK_NAMES[I]) and ((Kind='track') or (Kind='track2')) then Tracks[I]:=P^;
     Inc(P);
   end;
-  Check(N=34,'Parameter count');
+  Check(N=37,'Parameter count');
   Check((TextItem<>nil) and (FontItem<>nil) and (ModeItem<>nil) and (StrikeItem<>nil),'Core items');
   Check((FollowItem<>nil) and (SoundItem<>nil) and (ColorItem<>nil) and (FontButton<>nil),'Controls');
   Check((CompletionItem<>nil) and (DirectionItem<>nil) and (FlyRatioItem<>nil) and
     (RubyEnabledItem<>nil) and (RubyFitItem<>nil) and (RubyAlignItem<>nil) and (RubyYOffsetItem<>nil),'Ruby and completion controls');
   Check((CompletionItem^.Value=0) and (RubyEnabledItem^.Value=1) and (RubyFitItem^.Value=1) and
     (RubyAlignItem^.Value=1) and (RubyYOffsetItem^.Value=0) and (FlyRatioItem^.Value=4),'Ruby and completion defaults');
+  Check((string(PCompletionOptions(CompletionItem^.List)^[0].Name)='スムーズ移行') and
+    (string(PCompletionOptions(CompletionItem^.List)^[1].Name)='手前から') and
+    (PCompletionOptions(CompletionItem^.List)^[1].Value=1) and
+    (string(PCompletionOptions(CompletionItem^.List)^[2].Name)='奥から') and
+    (PCompletionOptions(CompletionItem^.List)^[2].Value=2) and
+    (string(PCompletionOptions(CompletionItem^.List)^[3].Name)='移動') and
+    (PCompletionOptions(CompletionItem^.List)^[3].Value=3) and
+    (PCompletionOptions(CompletionItem^.List)^[4].Name=nil),'Four completion choices with saved mode value');
+  Check((StartXItem<>nil) and (StartYItem<>nil),'Start position controls');
+  Check((StartXItem^.Value=0) and (StartYItem^.Value=600) and
+    (StartXItem^.S=-16384) and (StartXItem^.E=16384) and (StartXItem^.Step=0.1) and
+    (StartYItem^.S=-16384) and (StartYItem^.E=16384) and (StartYItem^.Step=0.1),'Start position units and defaults');
+  Check((string(PRubyOptions(RubyAlignItem^.List)^[0].Name)='自然幅') and
+    (PRubyOptions(RubyAlignItem^.List)^[0].Value=1) and
+    (string(PRubyOptions(RubyAlignItem^.List)^[1].Name)='両端合わせ') and
+    (PRubyOptions(RubyAlignItem^.List)^[1].Value=3) and
+    (string(PRubyOptions(RubyAlignItem^.List)^[2].Name)='中心合わせ') and
+    (PRubyOptions(RubyAlignItem^.List)^[2].Value=4) and
+    (PRubyOptions(RubyAlignItem^.List)^[3].Name=nil),'Exactly three ruby placement modes');
   for I:=0 to High(Tracks) do Check(Tracks[I]<>nil,'Missing track '+TRACK_NAMES[I]);
   Check((Tracks[10]^.S=0) and (Tracks[10]^.E=100) and (Tracks[10]^.Step=0.01) and
     (Tracks[10]^.Value=50),'Volume range/step/default');
@@ -373,7 +403,7 @@ end;
 
 procedure TestRubyLayout;
 var S: TTypewriterSettings; D: TTypewriterDocument; L: TTypewriterLayout;
-  I: Integer; FirstY,MinY,MaxY,LeftX,RightX,ParentRight,BodyY: Double;
+  I: Integer; FirstY,MinY,MaxY,LeftX,RightX,ParentRight,ParentLeft,BodyY: Double;
   procedure Measure(Row: Integer);
   var P: TPlacedElement;
   begin
@@ -402,10 +432,18 @@ begin
     S.Ruby.FitWidth:=False; L.Prepare(S,D); Measure(0);
     Check((L.Rubies[0].Scale=1) and (RightX-LeftX>ParentRight),'Ruby overflow option');
     Check((L.Bounds.Left<=LeftX) and (L.Bounds.Right>=RightX),'Completion includes overflowing ruby');
-    S:=DefaultTypewriterSettings; S.Text:='[日本海](にほんかい)'; D:=ParseTypewriterText(S.Text);
-    S.Ruby.Alignment:=raLeft; L.Prepare(S,D); FirstY:=L.Rubies[0].X;
-    S.Ruby.Alignment:=raRight; L.Prepare(S,D); Check(L.Rubies[0].X>FirstY,'Ruby horizontal alignment');
-    S.Ruby.Alignment:=raDistribute; L.Prepare(S,D);
+    S:=DefaultTypewriterSettings; S.Text:='[一文字](ひともじ)'; D:=ParseTypewriterText(S.Text);
+    S.Ruby.Alignment:=raNatural; L.Prepare(S,D); Measure(0);
+    ParentLeft:=L.Elements[0].X; ParentRight:=L.Elements[2].X+L.Elements[2].Glyph.Width;
+    Check((LeftX>ParentLeft) and (RightX<ParentRight),'Natural ruby retains its own width');
+    S.Ruby.Alignment:=raEdges; L.Prepare(S,D); Measure(0);
+    Check((Abs(LeftX-ParentLeft)<1E-6) and (Abs(RightX-ParentRight)<1E-6),'Ruby hi and ji align to visible parent edges');
+    Check(L.Rubies[0].Scale=1,'Short ruby stretches spacing without enlarging glyphs');
+    S.Ruby.Alignment:=raParentCenters; L.Prepare(S,D);
+    Check(Abs(L.Rubies[0].X+L.Rubies[0].Glyph.Width*L.Rubies[0].Scale/2-
+      L.Elements[0].X-L.Elements[0].Glyph.Width/2)<1E-6,'First ruby center matches first parent center');
+    Check(Abs(L.Rubies[3].X+L.Rubies[3].Glyph.Width*L.Rubies[3].Scale/2-
+      L.Elements[2].X-L.Elements[2].Glyph.Width/2)<1E-6,'Last ruby center matches last parent center');
     for I:=0 to High(L.Rubies) do Check(L.Rubies[I].EventIndex=0,'Grouped ruby appears from first Kanji');
     S.Text:='海(うみ)'+sLineBreak+'山(やま)'; S.Font.LineSpacing:=0; S.Ruby.YOffset:=-40;
     D:=ParseTypewriterText(S.Text); L.Prepare(S,D); Measure(1);
@@ -415,37 +453,200 @@ begin
   finally L.Free end;
 end;
 
-procedure TestFlyCamera;
-var V,Again: TTypewriterView; Direction: TFlyDirection; B: TRectF; C: TPointF;
-  I: Integer; LastScale: Double;
+procedure TestRubyPlacementRanges;
+const Cases: array[0..6] of string=('[一文字](ひともじ)','[Wi字](iiiii)',
+  '[甲乙](あいうえおかきくけこ)','海(うみ)','[一文字](じ)','[　海　]( うみ )','[　](よみ)');
+var S: TTypewriterSettings; L: TTypewriterLayout; D: TTypewriterDocument;
+  Mode: TRubyAlignment; CaseText: string; P: TPlacedElement;
+  I,Style,FitValue,FirstParent,LastParent,FirstRuby,LastRuby: Integer;
+  ParentL,ParentR,MinX,MaxX,TargetL,TargetR: Double;
 begin
-  B:=RectF(-20,-40,620,200); C:=PointF(300,80);
-  for Direction:=Low(Direction) to High(Direction) do
-  begin
-    V:=FlyInView(0,100,1,4,Direction,B,C,1280,720,810,310);
-    case Direction of
-      fdRight: Check(810+B.Left*V.Scale+V.OffsetX>1280,'Right fly starts entirely off screen');
-      fdLeft: Check(810+B.Right*V.Scale+V.OffsetX<0,'Left fly starts entirely off screen');
-      fdTop: Check(310+B.Bottom*V.Scale+V.OffsetY<0,'Top fly starts entirely off screen');
-      fdBottom: Check(310+B.Top*V.Scale+V.OffsetY>720,'Bottom fly starts entirely off screen');
-    end;
-    LastScale:=V.Scale;
-    for I:=1 to 60 do
+  Check((ReadRubyAlignment(0)=raNatural) and (ReadRubyAlignment(1)=raNatural) and
+    (ReadRubyAlignment(2)=raNatural) and (ReadRubyAlignment(3)=raEdges) and
+    (ReadRubyAlignment(4)=raParentCenters) and (ReadRubyAlignment(99)=raNatural),'Ruby saved-value migration');
+  L:=TTypewriterLayout.Create;
+  try
+    for Style:=0 to 1 do for CaseText in Cases do for Mode:=Low(Mode) to High(Mode) do for FitValue:=0 to 1 do
     begin
-      V:=FlyInView(I/60,100,1,4,Direction,B,C,1280,720,810,310);
-      Check(V.Scale<=LastScale+1E-10,'Fly zoom shrinks monotonically'); LastScale:=V.Scale;
+      S:=DefaultTypewriterSettings; S.Text:=CaseText; S.Ruby.Alignment:=Mode; S.Ruby.FitWidth:=FitValue=1;
+      if Style=1 then
+      begin S.Font.Name:='Yu Mincho'; S.Font.Italic:=True; S.Ruby.Font.Name:='Arial'; S.Ruby.Font.Italic:=True end;
+      D:=ParseTypewriterText(S.Text); L.Prepare(S,D);
+      FirstParent:=-1; LastParent:=-1; FirstRuby:=-1; LastRuby:=-1;
+      ParentL:=1E20; ParentR:=-1E20; MinX:=1E20; MaxX:=-1E20;
+      for I:=0 to High(L.Elements) do
+      begin
+        P:=L.Elements[I]; if (P.Glyph.Width=0) or (P.Glyph.Height=0) then Continue;
+        if FirstParent<0 then FirstParent:=I; LastParent:=I;
+        ParentL:=Min(ParentL,P.X); ParentR:=Max(ParentR,P.X+P.Glyph.Width);
+      end;
+      for I:=0 to High(L.Rubies) do
+      begin
+        P:=L.Rubies[I]; Check((P.Scale>0) and (P.Scale<=1) and not IsNan(P.X),'Ruby placement stays finite without glyph enlargement');
+        if not S.Ruby.FitWidth then Check(P.Scale=1,'Fit OFF preserves selected font size');
+        if (P.Glyph.Width=0) or (P.Glyph.Height=0) then Continue;
+        if FirstRuby<0 then FirstRuby:=I; LastRuby:=I;
+        MinX:=Min(MinX,P.X); MaxX:=Max(MaxX,P.X+P.Glyph.Width*P.Scale);
+        Check((L.Bounds.Left<=P.X+1E-6) and (L.Bounds.Right>=P.X+P.Glyph.Width*P.Scale-1E-6),'Completion bounds include distributed ruby');
+      end;
+      if (FirstParent<0) or (FirstRuby<0) then Continue;
+      if (Mode<>raNatural) and S.Ruby.FitWidth then
+        Check((MinX>=ParentL-1E-6) and (MaxX<=ParentR+1E-6),'Fitted ruby remains inside visible parent span');
+      if FirstRuby=LastRuby then
+        if Mode<>raNatural then Check(Abs((MinX+MaxX-ParentL-ParentR)/2)<1E-6,'Single reading glyph is centered');
+      if S.Ruby.FitWidth and (LastRuby>FirstRuby) then
+      begin
+        if Mode=raEdges then Check((Abs(MinX-ParentL)<1E-6) and (Abs(MaxX-ParentR)<1E-6),'Distributed ruby follows visible edges across fonts');
+        if (Mode=raParentCenters) and (LastParent>FirstParent) then
+        begin
+          TargetL:=L.Elements[FirstParent].X+L.Elements[FirstParent].Glyph.Width/2;
+          TargetR:=L.Elements[LastParent].X+L.Elements[LastParent].Glyph.Width/2;
+          P:=L.Rubies[FirstRuby]; Check(Abs(P.X+P.Glyph.Width*P.Scale/2-TargetL)<1E-6,'Center mode first glyph across fonts');
+          P:=L.Rubies[LastRuby]; Check(Abs(P.X+P.Glyph.Width*P.Scale/2-TargetR)<1E-6,'Center mode last glyph across fonts');
+        end;
+      end;
+      Check(ReadRubyAlignment(RubyAlignmentValue(Mode))=Mode,'Ruby placement saved value roundtrip');
     end;
-    Check((V.Scale=1) and (V.OffsetX=-300) and (V.OffsetY=-80),'Fly ends at exact final view');
-    Again:=FlyInView(0.37,100,1,4,Direction,B,C,1280,720,810,310);
-    FlyInView(0.8,100,1,4,Direction,B,C,1280,720,810,310);
-    V:=FlyInView(0.37,100,1,4,Direction,B,C,1280,720,810,310);
-    Check(CompareMem(@Again,@V,SizeOf(V)),'Fly seek reproducibility');
+  finally L.Free end;
+end;
+
+procedure TestRubyPlacementVideo;
+var S: TTypewriterSettings; Mode: TRubyAlignment;
+  Frames: array[TRubyAlignment] of TTypewriterPixels; AudioReference: TSamples;
+begin
+  S:=DefaultTypewriterSettings; S.Text:='[一文字](ひともじ)'; S.Font.Size:=120; S.Ruby.Font.Size:=40;
+  S.Follow:=False; S.PrintScale:=100; S.FinalScale:=100; S.Wear:=0; S.Misalignment:=0; S.Strike:=smNone;
+  Configure(S); AudioReference:=RenderAudio(0,48000);
+  for Mode:=Low(Mode) to High(Mode) do
+  begin
+    S.Ruby.Alignment:=Mode; Configure(S); Frames[Mode]:=Render(20);
+    SavePNG(Frames[Mode],Obj.Width,Obj.Height,Format('ruby_placement_%d.png',[Ord(Mode)]));
+    Check(Coverage(Render(0.099))=0,'Distributed ruby does not appear before its parent');
+    Check(Coverage(Render(0.1))>0,'Distributed ruby appears with first parent');
+    Check(Same(Frames[Mode],Render(20)),'Distributed ruby stable after reverse seek');
+    Check(SameAudio(AudioReference,RenderAudio(0,48000)),'Ruby placement does not alter audio');
+  end;
+  Check(not Same(Frames[raNatural],Frames[raEdges]) and not Same(Frames[raEdges],Frames[raParentCenters]) and
+    not Same(Frames[raNatural],Frames[raParentCenters]),'All three placement choices have distinct production rendering');
+end;
+
+procedure TestCenterZoomCamera;
+const Scales: array[0..3] of Double=(0,10,100,2000);
+  Ratios: array[0..3] of Double=(1,2,4,10);
+var V,Again: TTypewriterView; C: TPointF;
+  I,J,K,Back: Integer; LastScale,ExpectedStart: Double;
+begin
+  C:=PointF(301.5,-78.25);
+  for Back:=0 to 1 do for J:=0 to High(Scales) do for K:=0 to High(Ratios) do
+  begin
+    V:=CenterZoomView(0,Scales[J],1.2,Ratios[K],C,Back=1);
+    ExpectedStart:=Scales[J]/100*Ratios[K]; if Back=1 then ExpectedStart:=Scales[J]/100/Ratios[K];
+    Check((Abs(V.Scale-ExpectedStart)<1E-9) and (V.Duration=1.2),'Centered zoom start and manual duration');
+    LastScale:=V.Scale;
+    for I:=0 to 120 do
+    begin
+      V:=CenterZoomView(I/100,Scales[J],1.2,Ratios[K],C,Back=1);
+      Check(Abs(810+C.X*V.Scale+V.OffsetX-810)<1E-8,'Paragraph center never moves horizontally');
+      Check(Abs(310+C.Y*V.Scale+V.OffsetY-310)<1E-8,'Paragraph center never moves vertically');
+      Check(not IsNan(V.Scale) and not IsInfinite(V.Scale),'Centered zoom remains finite');
+      if Back=0 then Check(V.Scale<=LastScale+1E-10,'Front zoom shrinks monotonically')
+      else Check(V.Scale>=LastScale-1E-10,'Back zoom grows monotonically');
+      LastScale:=V.Scale;
+    end;
+    Check((V.Scale=Scales[J]/100) and (V.Progress=1),'Centered zoom exact final view');
+    Again:=CenterZoomView(0.37,Scales[J],1.2,Ratios[K],C,Back=1);
+    CenterZoomView(0.8,Scales[J],1.2,Ratios[K],C,Back=1);
+    V:=CenterZoomView(0.37,Scales[J],1.2,Ratios[K],C,Back=1);
+    Check(CompareMem(@Again,@V,SizeOf(V)),'Centered zoom seek reproducibility');
+  end;
+  V:=CenterZoomView(0,100,0,4,C); Again:=CenterZoomView(0,100,0,10,C);
+  Check((V.Duration>=0.6) and (Again.Duration>V.Duration) and (Again.Duration<=3),'Centered automatic time uses scale ratio');
+  V:=CenterZoomView(0,100,0,1,C); Check(V.Duration=0,'Equal centered scales need no transition');
+  V:=CenterZoomView(0,100,0,4,C); Again:=CenterZoomView(0,100,0,4,C,True);
+  Check(Abs(V.Duration-Again.Duration)<1E-9,'Front and back automatic time is symmetric');
+end;
+
+procedure TestMoveCamera;
+const Scales: array[0..4] of Double=(0,10,100,350,2000);
+  StartsX: array[0..5] of Double=(0,-800,800,0,-16384,200.5);
+  StartsY: array[0..5] of Double=(600,0,-400,0,16384,-128.25);
+var V,Again,Small,Large: TTypewriterView; C: TPointF;
+  I,J,K: Integer; X,Y,Distance,PreviousDistance: Double;
+begin
+  C:=PointF(301.5,-78.25);
+  for J:=0 to High(Scales) do for K:=0 to High(StartsX) do
+  begin
+    V:=MoveView(0,Scales[J],1.2,StartsX[K],StartsY[K],C,1280,720);
+    Check(V.Duration=1.2,'Manual movement duration'); PreviousDistance:=Hypot(StartsX[K],StartsY[K]);
+    for I:=0 to 120 do
+    begin
+      V:=MoveView(I/100,Scales[J],1.2,StartsX[K],StartsY[K],C,1280,720);
+      X:=C.X*V.Scale+V.OffsetX; Y:=C.Y*V.Scale+V.OffsetY;
+      Check(V.Scale=Scales[J]/100,'Movement keeps final scale');
+      if I=0 then Check((Abs(X-StartsX[K])<1E-7) and (Abs(Y-StartsY[K])<1E-7),'Start displacement is screen pixels independent of scale');
+      Check(Abs(X*StartsY[K]-Y*StartsX[K])<0.005,'Movement remains on requested diagonal');
+      Distance:=Hypot(X,Y); Check(Distance<=PreviousDistance+1E-7,'Movement approaches final position without reversal');
+      PreviousDistance:=Distance;
+    end;
+    Check((Abs(X)<1E-7) and (Abs(Y)<1E-7) and (V.Progress=1),'Movement ends exactly at final anchor');
+    Again:=MoveView(0.37,Scales[J],1.2,StartsX[K],StartsY[K],C,1280,720);
+    MoveView(0.9,Scales[J],1.2,StartsX[K],StartsY[K],C,1280,720);
+    V:=MoveView(0.37,Scales[J],1.2,StartsX[K],StartsY[K],C,1280,720);
+    Check(CompareMem(@Again,@V,SizeOf(V)),'Movement reverse seek reproducibility');
+  end;
+  V:=MoveView(0,100,0,0,0,C,1280,720); Check(V.Duration=0,'No displacement needs no automatic movement');
+  Small:=MoveView(0,100,0,10,10,C,1280,720); Large:=MoveView(0,100,0,10000,10000,C,1280,720);
+  Check((Small.Duration>=0.6) and (Large.Duration>Small.Duration) and (Large.Duration<=3),'Automatic movement time uses screen distance');
+  V:=MoveView(0,2000,1,800,-400,C,640,480);
+  Check((Abs(C.X*V.Scale+V.OffsetX-800)<1E-7) and
+    (Abs(C.Y*V.Scale+V.OffsetY+400)<1E-7),'Screen movement independent of viewport and zoom');
+end;
+
+procedure TestAdditionalCompletionVideo;
+var S,Reference: TTypewriterSettings; Mode: TCompletionMode; Display: TDisplayMode;
+  Timeline: TTypewriterTimeline; DoneTime,Time: Double; I: Integer; V: TTypewriterView;
+  A,B,FinalFrame,BeforeFrame: TTypewriterPixels; Sound: TSamples;
+begin
+  for Mode:=cmFromBack to cmMove do for Display:=Low(Display) to High(Display) do
+  begin
+    S:=DefaultTypewriterSettings; S.Text:='[一文字](ひともじ)'+sLineBreak+'海(うみ)';
+    S.Font.Size:=48; S.Ruby.Font.Size:=20; S.Display:=Display;
+    S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0; S.FinalScale:=75; S.PrintScale:=700;
+    S.Transition:=1; S.X:=60; S.Y:=-30; S.StartX:=-240; S.StartY:=180;
+    if Display=dmMachine then begin S.R:=30; S.G:=30; S.B:=30 end;
+    Timeline:=TTypewriterTimeline.Create;
+    try Timeline.Configure(S); DoneTime:=Timeline.Duration finally Timeline.Free end;
+    Configure(S); FinalFrame:=Render(20); BeforeFrame:=Render(DoneTime-0.0001); Sound:=RenderAudio(0,48000);
+    S.Completion:=Mode; Configure(S);
+    Check(Same(BeforeFrame,Render(DoneTime-0.0001)),'New completion effects do not alter typing');
+    Check(Same(FinalFrame,Render(20)),'New completion effects retain final position and scale');
+    Check(SameAudio(Sound,RenderAudio(0,48000)),'Completion effects do not alter typing audio');
+    for I:=0 to 4 do
+    begin
+      Time:=DoneTime+I/4;
+      if Mode=cmFromBack then V:=CenterZoomView(Time-DoneTime,S.FinalScale,S.Transition,S.FlyStartRatio,PointF(0,0),True)
+      else V:=MoveView(Time-DoneTime,S.FinalScale,S.Transition,S.StartX,S.StartY,PointF(0,0),Obj.Width,Obj.Height);
+      Reference:=S; Reference.Completion:=cmSmooth; Reference.Follow:=False;
+      Reference.FinalScale:=V.Scale*100; Reference.PrintScale:=Reference.FinalScale;
+      Reference.X:=S.X+V.OffsetX; Reference.Y:=S.Y+V.OffsetY;
+      Configure(Reference); B:=Render(100); Configure(S); A:=Render(Time);
+      Check(Same(A,B),Format('Completion matches static screen position (mode=%d display=%d step=%d)',[Ord(Mode),Ord(Display),I]));
+      SavePNG(A,Obj.Width,Obj.Height,Format('effect_%d_%d_%d.png',[Ord(Mode),Ord(Display),I]));
+    end;
+    Configure(S); Time:=DoneTime+0.5; A:=Render(Time);
+    S.Follow:=False; S.PrintScale:=50; S.FlyDirection:=fdLeft; Configure(S);
+    Check(Same(A,Render(Time)),'Typing camera and legacy direction do not affect new completion');
+    if Mode=cmFromBack then begin S.StartX:=1000; S.StartY:=-900 end
+    else S.FlyStartRatio:=10;
+    Configure(S); Check(Same(A,Render(Time)),'Start coordinates apply only to movement and scale ratio only to zoom');
+    Render(20); Check(Same(A,Render(Time)),'New completion reverse seek');
   end;
 end;
 
 procedure TestRubyVideoAndAudio;
-var S: TTypewriterSettings; A,B,FinalFrame: TTypewriterPixels; AudioA,AudioB: TSamples;
-  Direction: TFlyDirection; Timeline: TTypewriterTimeline; DoneTime: Double;
+var S,Reference: TTypewriterSettings; A,B,FinalFrame: TTypewriterPixels; AudioA,AudioB: TSamples;
+  Direction: TFlyDirection; Display: TDisplayMode; Timeline: TTypewriterTimeline;
+  DoneTime,SampleTime: Double; I: Integer; View: TTypewriterView;
 begin
   S:=DefaultTypewriterSettings; S.Text:='[漢字](かんじ)と海(うみ)'; S.Follow:=False;
   S.PrintScale:=100; S.FinalScale:=100; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0; Configure(S);
@@ -464,24 +665,38 @@ begin
   S:=DefaultTypewriterSettings; S.Text:='[日本海](にほんかい)の[物語](ものがたり)';
   Timeline:=TTypewriterTimeline.Create;
   try Timeline.Configure(S); DoneTime:=Timeline.Duration finally Timeline.Free end;
-  S.Completion:=cmSmooth; S.FinalScale:=85; S.Transition:=1; Configure(S); FinalFrame:=Render(10);
-  S.Completion:=cmFlyIn;
-  for Direction:=Low(Direction) to High(Direction) do
+  S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+  S.FinalScale:=65; S.Transition:=1; S.X:=123; S.Y:=-46;
+  for Display:=Low(Display) to High(Display) do
   begin
-    S.FlyDirection:=Direction; Configure(S);
-    Check(Coverage(Render(DoneTime+0.12+0.000001))=0,'Full paragraph is initially off screen');
-    A:=Render(1.25); Render(4); B:=Render(1.25); Check(Same(A,B),'Fly production reverse seek');
-    SavePNG(A,Obj.Width,Obj.Height,Format('fly_%d.png',[Ord(Direction)]));
-    Check(Same(FinalFrame,Render(10)),'All completion effects preserve final paragraph and ruby');
-  end;
-  S.Display:=dmMachine; S.X:=123; S.Y:=-46; S.FinalScale:=65; S.PrintScale:=90;
-  S.R:=30; S.G:=30; S.B:=30; S.Completion:=cmSmooth; Configure(S); FinalFrame:=Render(10);
-  S.Completion:=cmFlyIn;
-  for Direction:=Low(Direction) to High(Direction) do
-  begin
-    S.FlyDirection:=Direction; Configure(S);
-    Check(Coverage(Render(DoneTime+0.12+0.000001))=0,'Whole machine starts outside screen');
-    Check(Same(FinalFrame,Render(10)),'Machine fly preserves final position');
+    S.Display:=Display; if Display=dmMachine then begin S.R:=30; S.G:=30; S.B:=30 end;
+    S.Completion:=cmSmooth; Configure(S); FinalFrame:=Render(10);
+    S.Completion:=cmFromFront; S.Follow:=True; S.PrintScale:=700;
+    for I:=0 to 4 do
+    begin
+      SampleTime:=DoneTime+I/4;
+      View:=CenterZoomView(SampleTime-DoneTime,S.FinalScale,S.Transition,S.FlyStartRatio,PointF(0,0));
+      Reference:=S; Reference.Completion:=cmSmooth; Reference.Follow:=False;
+      Reference.PrintScale:=View.Scale*100; Reference.FinalScale:=Reference.PrintScale;
+      Configure(Reference); B:=Render(100); Configure(S); A:=Render(SampleTime);
+      if not Same(A,B) then
+      begin
+        SavePNG(A,Obj.Width,Obj.Height,'center_mismatch_actual.png');
+        SavePNG(B,Obj.Width,Obj.Height,'center_mismatch_expected.png');
+      end;
+      Check(Same(A,B),Format('Centered completion equals static centered view at every scale (display=%d step=%d)',[Ord(Display),I]));
+      SavePNG(A,Obj.Width,Obj.Height,Format('center_%d_%d.png',[Ord(Display),I]));
+    end;
+    Configure(S); A:=Render(DoneTime+0.5);
+    S.PrintScale:=75; S.Follow:=False; S.StartX:=900; S.StartY:=-700; Configure(S);
+    Check(Same(A,Render(DoneTime+0.5)),'Print follow and print scale do not affect centered completion');
+    for Direction:=Low(Direction) to High(Direction) do
+    begin
+      S.FlyDirection:=Direction; Configure(S);
+      Check(Same(A,Render(DoneTime+0.5)),'Legacy direction does not move centered completion');
+    end;
+    Render(10); Check(Same(A,Render(DoneTime+0.5)),'Centered completion reverse seek');
+    Check(Same(FinalFrame,Render(10)),'Centered completion preserves final paragraph ruby and machine');
   end;
 end;
 
@@ -567,14 +782,14 @@ begin
   VT:=TThread.CreateAnonymousThread(procedure
     var I: Integer;
     begin
-      try for I:=0 to 7 do if Table^.Func_Proc_Video(@Video)<>1 then
+      try for I:=0 to 255 do if Table^.Func_Proc_Video(@Video)<>1 then
         raise Exception.Create('Concurrent video returned failure')
       except on E: Exception do VideoError:=E.Message end;
     end);
   AT:=TThread.CreateAnonymousThread(procedure
     var I: Integer;
     begin
-      try for I:=0 to 7 do if Table^.Func_Proc_Audio(@Audio)<>1 then
+      try for I:=0 to 255 do if Table^.Func_Proc_Audio(@Audio)<>1 then
         raise Exception.Create('Concurrent audio returned failure')
       except on E: Exception do AudioError:=E.Message end;
     end);
@@ -809,8 +1024,12 @@ begin
     S.PrintScale:=280; S.FinalScale:=100; S.Transition:=0;
     S.Strike:=smSimple; Configure(S);
     for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('text_%.3d.png',[I]));
-    S.Completion:=cmFlyIn; Configure(S);
-    for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('fly_%.3d.png',[I]));
+    S.Completion:=cmFromFront; Configure(S);
+    for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('zoom_%.3d.png',[I]));
+    S.Completion:=cmFromBack; Configure(S);
+    for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('back_%.3d.png',[I]));
+    S.Completion:=cmMove; Configure(S);
+    for I:=0 to 99 do SavePNG(Render(I/20),960,540,Format('move_%.3d.png',[I]));
     S.Completion:=cmSmooth;
     S.Display:=dmMachine; S.PrintScale:=70; S.FinalScale:=70;
     S.R:=32; S.G:=30; S.B:=28; Configure(S);
@@ -834,7 +1053,7 @@ begin
     Check(Required=2011600,'Minimum host version'); Check(Init(2011500)=0,'Version gate'); Check(Init(2011600)=1,'Initialize');
     Table:=GetTable; Check(Table<>nil,'Filter table'); Check(Table^.Flag=27,'Video/audio/filter/userdata flags');
     Check((string(Table^.Name)='タイプライター演出') and (string(Table^.Label_)='SYNC'),'Plugin name/group');
-    Bind; TestTimeline; TestCompletionCamera; TestRubySyntax; TestRubyLayout; TestFlyCamera; TestMP3Sources(Module);
+    Bind; TestTimeline; TestCompletionCamera; TestRubySyntax; TestRubyLayout; TestRubyPlacementRanges; TestCenterZoomCamera; TestMoveCamera; TestMP3Sources(Module);
     FillChar(Video,SizeOf(Video),0); FillChar(Audio,SizeOf(Audio),0); FillChar(Obj,SizeOf(Obj),0);
     FillChar(AudioObj,SizeOf(AudioObj),0); FillChar(Scene,SizeOf(Scene),0);
     Scene.Rate:=30; Scene.Scale:=1; Scene.SampleRate:=48000; SizeFrame(1280,720);
@@ -843,7 +1062,7 @@ begin
     Audio.Scene:=@Scene; Audio.Object_:=@AudioObj; Audio.GetSampleData:=GetSamples; Audio.SetSampleData:=SetSamples;
     AudioObj.ChannelNum:=2; Audio.UserData:=Video.UserData;
     try
-      TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestConcurrent; TestFontUI;
+      TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestRubyPlacementVideo; TestAdditionalCompletionVideo; TestConcurrent; TestFontUI;
       OriginalUserData:=Video.UserData; Video.UserData:=Table^.Func_Create(2);
       try Check(Same(Render(10),Render(10)),'Second instance') finally Table^.Func_Destroy(2,Video.UserData); Video.UserData:=OriginalUserData end;
       if (ParamCount>=3) and (ParamStr(3)='--demo') then MakeDemo;
