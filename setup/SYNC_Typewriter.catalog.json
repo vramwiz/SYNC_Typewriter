@@ -3,7 +3,7 @@
         "id":  "VRAMWIZ.SYNC_Typewriter",
         "name":  "タイプライター演出",
         "type":  "フィルタプラグイン",
-        "summary":  "日本語・ルビ対応のタイプライター文字演出。本文への追従、紙送り／なしを選べる改行演出、10種類の完成演出、内蔵打鍵音・改行音に対応",
+        "summary":  "ルビ付き文字を打鍵音とともに表示するタイプライター演出",
         "description":  "https://raw.githubusercontent.com/vramwiz/SYNC_Typewriter/refs/heads/main/README.md",
         "author":  "VRAMの魔術師",
         "repoURL":  "https://github.com/vramwiz/SYNC_Typewriter/",
@@ -21,11 +21,10 @@
                          }
                      ],
         "tags":  [
-                     "文字",
-                     "タイプライター",
-                     "ルビ",
-                     "映像演出"
-                 ],
+          "文字",
+          "タイプライター",
+          "ルビ"
+        ],
         "dependencies":  [
 
                          ],

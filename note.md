@@ -226,3 +226,9 @@ cmd /c 'call "C:\Program Files (x86)\Embarcadero\Studio\37.0\bin\rsvars.bat" && 
 - Debug／Releaseとも警告0・エラー0、各11,506,630項目成功。画像124枚・WAV7本は構成間で一致。検証済みReleaseを通常位置へ配置し、配布ZIPとJSONも現版で再生成した。AUF2は6,074,880バイト、PEバージョン1.0.0.0、SHA-256 `942EAD5957FF98699E2C78AD9411AE5C0BEB64A34F877482A08B4AE9223B2B2C`、XXH3-128 `fa8e101475007ebdb7b4fa7f0799f574`。
 - ZIPは13,458,185バイト、SHA-256 `620F7541C3C0D730268526C61DEC12E63BDD7A03B587864CCBDB1C6A94FFAAB7`。全10ファイルの実バイト、README等のローカルリンク6件、JSONの削除対象、ZIP内AUF2のXXH3-128を確認し、別フォルダーで再作成したZIPとも一致した。証跡はWin64/LastCharacter、Win64/Release100Packaging。
 - ユーザーのDPROJとMP3原本は維持。IDE・AviUtl2の起動や操作、他プラグイン・AUP2の変更、コミット・push・ネットワーク公開は行っていない。
+
+## AviUtl2カタログ登録時の共通ルール
+
+1. **概要は35文字以内。** `Setup/*.catalog.json` の `summary` は、JSONのエスケープ表記ではなく実際の表示文字列を数える。機能の詳細や補足は概要に詰め込まず、説明・READMEに記載する。
+2. **既存タグを優先する。** [公開カタログの `index.json`](https://github.com/Neosku/aviutl2-catalog-data/blob/main/index.json) で、同じ製品や近い用途に使われているタグの表記を確認し、用途を表すものだけを選ぶ。同義語を重ねたり、製品ごとに新しいタグを量産したりしない。
+3. **配布専用フォルダー単位で導入・削除する。** ZIP内を製品専用フォルダーにまとめ、ダウンロード・展開後の配置はフォルダーの `copy` 1件、アンインストールはその専用フォルダーだけを指定する `delete` 1件を基本とする。共有フォルダーや、ユーザー素材・設定を含むフォルダーは一括削除しない。既存パッケージで変更する際は、配布ZIPの配置とセットアップスクリプトの検証条件も確認し、整合しない場合は既存の手順を維持する。
