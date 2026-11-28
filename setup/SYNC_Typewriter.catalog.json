@@ -21,10 +21,10 @@
                          }
                      ],
         "tags":  [
-          "文字",
-          "タイプライター",
-          "ルビ"
-        ],
+                     "文字",
+                     "タイプライター",
+                     "ルビ"
+                 ],
         "dependencies":  [
 
                          ],
@@ -104,6 +104,16 @@
                                          {
                                              "path":  "{pluginsDir}/SYNC_Typewriter/SYNC_Typewriter.auf2",
                                              "XXH3_128":  "cf5fefa26231f82833b3a6968e093bd2"
+                                         }
+                                     ]
+                        },
+                        {
+                            "version":  "v1.0.1",
+                            "release_date":  "2026-11-28",
+                            "file":  [
+                                         {
+                                             "path":  "{pluginsDir}/SYNC_Typewriter/SYNC_Typewriter.auf2",
+                                             "XXH3_128":  "8ee4c7722fa49debf6698296aa922626"
                                          }
                                      ]
                         }

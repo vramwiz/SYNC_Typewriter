@@ -218,7 +218,7 @@ end;
 procedure TTypewriterRenderer.Render(const Input: TTypewriterPixels; Width,Height: Integer;
   Time: Double; const S: TTypewriterSettings; var Output: TTypewriterPixels);
 var Last,BeforeLast: Integer; Focus,Camera,Center,StartFocus: TPointF;
-  BeforeTime,Elapsed,Margin,Distance,ClipY,DefaultSeconds: Double;
+  BeforeTime,Elapsed,Margin,Distance,ClipY,DefaultSeconds,CompletionTime: Double;
   View,FinalView,StartView: TTypewriterView; Phase: TEffectPhase;
   procedure Layer(var Target: TTypewriterPixels; AtTime: Double; AtLast: Integer;
     const AtFocus: TPointF; const AtView: TTypewriterView; Content: Boolean=True; Body: Boolean=True);
@@ -238,12 +238,13 @@ begin
   Camera:=Center; if S.Follow then Camera:=FocusAt(Time,Last,True);
   View:=Default(TTypewriterView); View.Scale:=S.PrintScale/100;
   View.OffsetX:=-Camera.X*View.Scale; View.OffsetY:=-Camera.Y*View.Scale;
-  if Time>=FTimeline.Duration then
+  CompletionTime:=FTimeline.CompletionStart;
+  if Time>=CompletionTime then
   begin
-    BeforeTime:=FTimeline.Duration-1E-7; BeforeLast:=FTimeline.LastCompleted(BeforeTime);
+    BeforeTime:=CompletionTime-1E-7; BeforeLast:=FTimeline.LastCompleted(BeforeTime);
     StartFocus:=FocusAt(BeforeTime,BeforeLast); Camera:=Center;
     if S.Follow then Camera:=FocusAt(BeforeTime,BeforeLast,True);
-    Elapsed:=Time-FTimeline.Duration;
+    Elapsed:=Time-CompletionTime;
     FinalView:=CenterZoomView(0,S.FinalScale,0,1,Center);
     case S.Completion of
       cmFromFront: View:=CenterZoomView(Elapsed,S.FinalScale,S.Transition,S.FlyStartRatio,Center);

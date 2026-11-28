@@ -10,10 +10,14 @@ function EditTypewriterFonts(var Settings: TTypewriterSettings): Boolean;
 
 implementation
 uses Winapi.Windows, System.SysUtils, System.Math, System.Classes, System.Types,
-  Vcl.Forms, Vcl.StdCtrls, Vcl.Controls, Vcl.Graphics, Vcl.Dialogs, System.UITypes,
-  Typewriter_Renderer;
+  Vcl.Forms, Vcl.StdCtrls, Vcl.Controls, Vcl.ExtCtrls, Vcl.Graphics, Vcl.Dialogs, System.UITypes,
+  Vcl.Themes, HorizontalTrackBarControl, DarkComboBox, DarkEditorTheme, Typewriter_Renderer;
 
 type
+  TFontCheckBox = class(TCheckBox)
+  protected
+    function GetCurrentPPI: Integer; override;
+  end;
   TFontPreview = class(TCustomControl)
   private
     FRenderer: TTypewriterRenderer;
@@ -28,19 +32,29 @@ type
   end;
   TFontForm = class(TForm)
   private
-    FName: array[0..1] of TComboBox;
-    FSize,FLetter: array[0..1] of TEdit;
-    FLine: TEdit;
+    FName: array[0..1] of TDarkComboBox;
+    FSliders: array[0..1,0..2] of THorizontalTrackBarControl;
+    FNumbers: array[0..1,0..2] of Double;
+    FReadouts: array[0..1,0..2] of TLabel;
     FBold,FItalic: array[0..1] of TCheckBox;
     FPreview: TFontPreview;
+    FScroll: TScrollBox;
+    FFooter: TPanel;
     FValue: TTypewriterSettings;
     procedure Changed(Sender: TObject);
+    procedure SliderChanged(Sender: TObject);
     procedure Accept(Sender: TObject);
     function ReadControls(Strict: Boolean): Boolean;
     procedure FontGroup(Index,X: Integer; const Caption: string; const Value: TFontSettings);
+    procedure FitToWorkArea;
+    procedure FormShown(Sender: TObject);
+    procedure MonitorDpiChanged(Sender: TObject; OldDPI,NewDPI: Integer);
   public
     constructor CreateFontForm(const Value: TTypewriterSettings);
   end;
+
+function TFontCheckBox.GetCurrentPPI: Integer;
+begin Result:=PixelsPerInch end;
 
 constructor TFontPreview.Create(AOwner: TComponent);
 begin
@@ -84,30 +98,47 @@ begin
 end;
 
 procedure TFontForm.FontGroup(Index,X: Integer; const Caption: string; const Value: TFontSettings);
-var Group: TGroupBox; L: TLabel; Base: Integer;
-  procedure LabelAt(const Text: string; AX,AY: Integer);
-  begin L:=TLabel.Create(Self); L.Parent:=Group; L.Caption:=Text; L.SetBounds(AX,AY,115,20) end;
-  function EditAt(Number: Double; AX,AY,ID: Integer): TEdit;
+var Group: TGroupBox; L: TLabel; Base,N: Integer;
+  procedure SliderRow(Field,Y,Minimum,Maximum: Integer; Number: Double; const Text: string);
+  var Slider: THorizontalTrackBarControl;
   begin
-    Result:=TEdit.Create(Self); Result.Parent:=Group; Result.SetBounds(AX,AY,100,26);
-    Result.Text:=FloatToStr(Number); SetWindowLongPtr(Result.Handle,GWL_ID,ID); Result.OnChange:=Changed;
+    L:=TLabel.Create(Self); L.Parent:=Group; L.Caption:=Text; L.SetBounds(8,Y+4,44,20);
+    Slider:=THorizontalTrackBarControl.Create(Self); Slider.Parent:=Group;
+    Slider.SetBounds(52,Y,192,24); Slider.SetRange(Minimum,Maximum);
+    Slider.SmallChange:=1; Slider.LargeChange:=10; Slider.ShowTicks:=False;
+    Slider.BackgroundColor:=$00282828;
+    Slider.Position:=Round(Number*10); Slider.Tag:=Index*3+Field;
+    Slider.Hint:='ドラッグ・ホイール・矢印キーで調整（0.1 px）'; Slider.ShowHint:=True;
+    Slider.TabOrder:=Field+1; FSliders[Index,Field]:=Slider;
+    // スライダーを触るまでは保存済みの小数をそのまま保持する。
+    FNumbers[Index,Field]:=Number;
+    SetWindowText(Slider.Handle,PChar(FloatToStr(Number))); SetWindowLongPtr(Slider.Handle,GWL_ID,Base+Field+2);
+    L:=TLabel.Create(Self); L.Parent:=Group; L.AutoSize:=False;
+    L.SetBounds(244,Y+4,52,20); L.Alignment:=taRightJustify;
+    L.Caption:=FloatToStr(Number); L.Hint:=L.Caption+' px'; L.ShowHint:=True;
+    FReadouts[Index,Field]:=L; Slider.OnChange:=SliderChanged;
   end;
 begin
   Base:=(Index+1)*1000;
-  Group:=TGroupBox.Create(Self); Group.Parent:=Self; Group.Caption:=Caption; Group.SetBounds(X,16,380,206);
+  Group:=TGroupBox.Create(Self); Group.Parent:=FScroll; Group.Caption:=Caption; Group.SetBounds(X,8,304,132);
   SetWindowLongPtr(Group.Handle,GWL_ID,Base);
-  LabelAt('フォント名',16,27); FName[Index]:=TComboBox.Create(Self); FName[Index].Parent:=Group;
-  FName[Index].SetBounds(16,49,348,28); FName[Index].Style:=csDropDown;
-  FName[Index].Items.Assign(Screen.Fonts); FName[Index].Text:=Value.Name;
+  FName[Index]:=TDarkComboBox.Create(Self); FName[Index].StyleElements:=[seBorder];
+  FName[Index].Parent:=Group; FName[Index].ParentFont:=True;
+  FName[Index].SetBounds(8,20,184,28); FName[Index].TabOrder:=0;
+  FName[Index].Items.Assign(Screen.Fonts); N:=FName[Index].Items.IndexOf(Value.Name);
+  if N<0 then N:=FName[Index].Items.Add(Value.Name);
+  FName[Index].ItemIndex:=N; FName[Index].Hint:=Value.Name; FName[Index].ShowHint:=True;
   SetWindowLongPtr(FName[Index].Handle,GWL_ID,Base+1); FName[Index].OnChange:=Changed;
-  LabelAt('サイズ（px）',16,88); FSize[Index]:=EditAt(Value.Size,16,110,Base+2);
-  LabelAt('字間（px）',138,88); FLetter[Index]:=EditAt(Value.LetterSpacing,138,110,Base+3);
-  if Index=0 then begin LabelAt('行間（px）',260,88); FLine:=EditAt(Value.LineSpacing,260,110,Base+4) end;
-  FBold[Index]:=TCheckBox.Create(Self); FBold[Index].Parent:=Group; FBold[Index].Caption:='太字';
-  FBold[Index].SetBounds(16,157,100,25); FBold[Index].Checked:=Value.Bold;
+  SliderRow(0,52,IfThen(Index=0,80,40),2560,Value.Size,'サイズ');
+  SliderRow(1,76,-320,2560,Value.LetterSpacing,'字間');
+  if Index=0 then SliderRow(2,100,0,5120,Value.LineSpacing,'行間');
+  FBold[Index]:=TFontCheckBox.Create(Self); FBold[Index].Parent:=Group; FBold[Index].Caption:='太字';
+  FBold[Index].SetBounds(200,24,48,20); FBold[Index].Checked:=Value.Bold;
+  FBold[Index].TabOrder:=4;
   SetWindowLongPtr(FBold[Index].Handle,GWL_ID,Base+5); FBold[Index].OnClick:=Changed;
-  FItalic[Index]:=TCheckBox.Create(Self); FItalic[Index].Parent:=Group; FItalic[Index].Caption:='斜体';
-  FItalic[Index].SetBounds(138,157,100,25); FItalic[Index].Checked:=Value.Italic;
+  FItalic[Index]:=TFontCheckBox.Create(Self); FItalic[Index].Parent:=Group; FItalic[Index].Caption:='斜体';
+  FItalic[Index].SetBounds(248,24,48,20); FItalic[Index].Checked:=Value.Italic;
+  FItalic[Index].TabOrder:=5;
   SetWindowLongPtr(FItalic[Index].Handle,GWL_ID,Base+6); FItalic[Index].OnClick:=Changed;
 end;
 
@@ -115,42 +146,76 @@ constructor TFontForm.CreateFontForm(const Value: TTypewriterSettings);
 var L: TLabel; B: TButton;
 begin
   inherited CreateNew(nil); Caption:='タイプライター演出 — フォント設定'; Name:='TypewriterFontForm';
-  BorderStyle:=bsDialog; Position:=poScreenCenter; Font.Name:='Yu Gothic UI'; Font.Size:=10;
-  ClientWidth:=820; ClientHeight:=502; FValue:=Value;
-  FontGroup(0,20,'メインのフォント',Value.Font); FontGroup(1,420,'ルビのフォント',Value.Ruby.Font);
-  L:=TLabel.Create(Self); L.Parent:=Self; L.Caption:='プレビュー'; L.SetBounds(20,234,200,20);
-  FPreview:=TFontPreview.Create(Self); FPreview.Parent:=Self; FPreview.Name:='FontPreview';
-  FPreview.SetBounds(20,259,780,186); FPreview.Settings:=Value;
-  B:=TButton.Create(Self); B.Parent:=Self; B.Name:='AcceptFont'; B.Caption:='OK';
-  B.SetBounds(590,462,100,30); B.Default:=True; B.OnClick:=Accept;
-  B:=TButton.Create(Self); B.Parent:=Self; B.Caption:='キャンセル'; B.SetBounds(700,462,100,30);
+  // CreateNewはDFMの自動拡大を通らない。96 DPIの座標とフォントで揃えてから拡大する。
+  Scaled:=False; AutoScroll:=False; Font.PixelsPerInch:=96;
+  ApplyDarkEditor(Self);
+  BorderStyle:=bsDialog; Position:=poScreenCenter; Font.Size:=9;
+  ClientWidth:=632; ClientHeight:=320; FValue:=Value;
+  OnShow:=FormShown; OnAfterMonitorDpiChanged:=MonitorDpiChanged;
+  FFooter:=TPanel.Create(Self); FFooter.Parent:=Self; FFooter.Name:='FontButtons';
+  FFooter.Caption:=''; FFooter.Align:=alBottom; FFooter.Height:=36; FFooter.BevelOuter:=bvNone;
+  FScroll:=TScrollBox.Create(Self); FScroll.Parent:=Self; FScroll.Name:='FontSettingsScroll';
+  FScroll.Align:=alClient; FScroll.BorderStyle:=bsNone;
+  FScroll.HorzScrollBar.Tracking:=True; FScroll.VertScrollBar.Tracking:=True;
+  FontGroup(0,8,'メインのフォント',Value.Font); FontGroup(1,320,'ルビのフォント',Value.Ruby.Font);
+  L:=TLabel.Create(Self); L.Parent:=FScroll; L.Caption:='プレビュー（単位：px）'; L.SetBounds(8,144,200,16);
+  FPreview:=TFontPreview.Create(Self); FPreview.Parent:=FScroll; FPreview.Name:='FontPreview';
+  FPreview.SetBounds(8,164,616,112); FPreview.Settings:=Value;
+  B:=TButton.Create(Self); B.Parent:=FFooter; B.Name:='AcceptFont'; B.Caption:='OK';
+  B.SetBounds(416,4,100,28); B.Anchors:=[akTop,akRight]; B.Default:=True; B.OnClick:=Accept;
+  B:=TButton.Create(Self); B.Parent:=FFooter; B.Name:='CancelFont'; B.Caption:='キャンセル';
+  B.SetBounds(524,4,100,28); B.Anchors:=[akTop,akRight];
   B.Cancel:=True; B.ModalResult:=mrCancel;
+  FScroll.HorzScrollBar.Range:=632; FScroll.VertScrollBar.Range:=284;
+  Scaled:=True; ScaleForCurrentDPI;
+  ClientWidth:=MulDiv(632,CurrentPPI,96); ClientHeight:=MulDiv(320,CurrentPPI,96);
+  FitToWorkArea;
 end;
 
+procedure TFontForm.FitToWorkArea;
+var Area: TRect; W,H: Integer;
+begin
+  if WindowState<>wsNormal then Exit;
+  Area:=Monitor.WorkareaRect; W:=Min(Width,Area.Width); H:=Min(Height,Area.Height);
+  SetBounds(EnsureRange(Left,Area.Left,Area.Right-W),EnsureRange(Top,Area.Top,Area.Bottom-H),W,H);
+end;
+
+procedure TFontForm.FormShown(Sender: TObject);
+begin FitToWorkArea end;
+
+procedure TFontForm.MonitorDpiChanged(Sender: TObject; OldDPI,NewDPI: Integer);
+begin FitToWorkArea end;
+
 function TFontForm.ReadControls(Strict: Boolean): Boolean;
-var I: Integer; Size,LetterGap,LineGap,Minimum: Double; Values: array[0..1] of TFontSettings;
+var I: Integer; Values: array[0..1] of TFontSettings;
 begin
   Result:=False; Values[0]:=FValue.Font; Values[1]:=FValue.Ruby.Font;
   for I:=0 to 1 do
   begin
-    if (Trim(FName[I].Text)='') or not TryStrToFloat(FSize[I].Text,Size) or
-      not TryStrToFloat(FLetter[I].Text,LetterGap) then
-    begin if Strict then MessageDlg('フォント名と数値を入力してください。',mtWarning,[mbOK],0); Exit end;
-    Minimum:=8; if I=1 then Minimum:=4;
-    if IsNan(Size) or IsInfinite(Size) or IsNan(LetterGap) or IsInfinite(LetterGap) or
-      (Size<Minimum) or (Size>256) or (LetterGap< -32) or (LetterGap>256) then
-    begin if Strict then MessageDlg('サイズは本文8～256、ルビ4～256、字間は-32～256 pxで指定してください。',mtWarning,[mbOK],0); Exit end;
-    Values[I].Name:=Copy(Trim(FName[I].Text),1,31); Values[I].Size:=Size; Values[I].LetterSpacing:=LetterGap;
+    if Trim(FName[I].Text)='' then
+    begin if Strict then MessageDlg('フォントを選択してください。',mtWarning,[mbOK],0); Exit end;
+    Values[I].Name:=Copy(Trim(FName[I].Text),1,31); Values[I].Size:=FNumbers[I,0];
+    Values[I].LetterSpacing:=FNumbers[I,1];
     Values[I].Bold:=FBold[I].Checked; Values[I].Italic:=FItalic[I].Checked;
   end;
-  if not TryStrToFloat(FLine.Text,LineGap) or IsNan(LineGap) or IsInfinite(LineGap) or (LineGap<0) or (LineGap>512) then
-  begin if Strict then MessageDlg('行間は0～512 pxで指定してください。',mtWarning,[mbOK],0); Exit end;
-  Values[0].LineSpacing:=LineGap; FValue.Font:=Values[0]; FValue.Ruby.Font:=Values[1]; Result:=True;
+  Values[0].LineSpacing:=FNumbers[0,2]; FValue.Font:=Values[0]; FValue.Ruby.Font:=Values[1]; Result:=True;
+end;
+
+procedure TFontForm.SliderChanged(Sender: TObject);
+var Slider: THorizontalTrackBarControl; Index,Field: Integer; Text: string;
+begin
+  Slider:=THorizontalTrackBarControl(Sender); Index:=Slider.Tag div 3; Field:=Slider.Tag mod 3;
+  FNumbers[Index,Field]:=Slider.Position/10;
+  Text:=FloatToStr(FNumbers[Index,Field]); SetWindowText(Slider.Handle,PChar(Text));
+  FReadouts[Index,Field].Caption:=Text; FReadouts[Index,Field].Hint:=Text+' px';
+  Changed(Sender);
 end;
 
 procedure TFontForm.Changed(Sender: TObject);
+var I: Integer;
 begin
   if FPreview=nil then Exit;
+  for I:=0 to 1 do FName[I].Hint:=FName[I].Text;
   if ReadControls(False) then begin FPreview.Settings:=FValue; FPreview.Invalidate end;
 end;
 
@@ -158,12 +223,18 @@ procedure TFontForm.Accept(Sender: TObject);
 begin if ReadControls(True) then ModalResult:=mrOk end;
 
 function EditTypewriterFonts(var Settings: TTypewriterSettings): Boolean;
-var F: TFontForm;
+var F: TFontForm; PreviousStyle: string; PreviousDefault: Boolean;
 begin
-  F:=TFontForm.CreateFontForm(Settings);
+  PreviousStyle:=TStyleManager.ActiveStyle.Name; PreviousDefault:=TStyleManager.UseSystemStyleAsDefault;
   try
-    Result:=F.ShowModal=mrOk;
-    if Result then begin Settings.Font:=F.FValue.Font; Settings.Ruby.Font:=F.FValue.Ruby.Font end;
-  finally F.Free end;
+    F:=TFontForm.CreateFontForm(Settings);
+    try
+      Result:=F.ShowModal=mrOk;
+      if Result then begin Settings.Font:=F.FValue.Font; Settings.Ruby.Font:=F.FValue.Ruby.Font end;
+    finally F.Free end;
+  finally
+    TStyleManager.SetStyle(PreviousStyle);
+    TStyleManager.UseSystemStyleAsDefault:=PreviousDefault;
+  end;
 end;
 end.

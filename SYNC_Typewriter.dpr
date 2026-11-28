@@ -27,6 +27,10 @@ uses
   Typewriter_Renderer in 'Source\Common\Typewriter_Renderer.pas',
   Typewriter_SoundBank in 'Source\Common\Typewriter_SoundBank.pas',
   Typewriter_Audio in 'Source\Common\Typewriter_Audio.pas',
+  HorizontalTrackBarRenderer in 'Source\Lib\UI\HorizontalTrackBar\HorizontalTrackBarRenderer.pas',
+  HorizontalTrackBarControl in 'Source\Lib\UI\HorizontalTrackBar\HorizontalTrackBarControl.pas',
+  DarkComboBox in 'Source\Lib\UI\DarkComboBox\DarkComboBox.pas',
+  DarkEditorTheme in 'Source\Lib\UI\DarkEditor\DarkEditorTheme.pas',
   Typewriter_FontForm in 'Source\UI\Typewriter_FontForm.pas',
   Typewriter_Parameters in 'Source\Plugin\Filter\Typewriter_Parameters.pas',
   SYNC_Typewriter_FilterPlugin in 'Source\Plugin\Filter\SYNC_Typewriter_FilterPlugin.pas';

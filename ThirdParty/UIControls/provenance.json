@@ -1,0 +1,44 @@
+[
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\HorizontalTrackBar\\HorizontalTrackBarControl.pas",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\HorizontalTrackBar\\HorizontalTrackBarControl.pas",
+    "SHA256": "32562E48D17D6EA89702FC303406F52A4B8E579764F82E535176E5245CDE0975",
+    "IntegratedSHA256": "DFB367878444A158765E6C4C05F3C7189CE04C681B8B68D6E158C2026675BE7B"
+  },
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\HorizontalTrackBar\\HorizontalTrackBarRenderer.pas",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\HorizontalTrackBar\\HorizontalTrackBarRenderer.pas",
+    "SHA256": "2B2F2ACC15569AA6B6C4E2D3058DCC178AEACDFE4B941D7FCC7F8626B3A645B7",
+    "IntegratedSHA256": "2B2F2ACC15569AA6B6C4E2D3058DCC178AEACDFE4B941D7FCC7F8626B3A645B7"
+  },
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\DarkComboBox\\DarkComboBox.pas",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\DarkComboBox\\DarkComboBox.pas",
+    "SHA256": "929196E887846616477499FA09496F65F53E5A7EBDF52D48F9C3E8FBC68D4299",
+    "IntegratedSHA256": "328B42A2641AED14EAF63E493BD7A89C40F073626851392490F93B1623EA1A50"
+  },
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\DarkEditor\\DarkEditorTheme.pas",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\DarkEditor\\DarkEditorTheme.pas",
+    "SHA256": "74EA59BCFDE5DE9B70B887D66FCA4B887F1F6F65D147825ACBF44567D8536609",
+    "IntegratedSHA256": "74EA59BCFDE5DE9B70B887D66FCA4B887F1F6F65D147825ACBF44567D8536609"
+  },
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\DarkEditor\\DarkEditorStyle.rc",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\DarkEditor\\DarkEditorStyle.rc",
+    "SHA256": "52E43C4044129E9F2FE10D184B0DD98517875B2AFDBBEF26B05B7C6425520212",
+    "IntegratedSHA256": "52E43C4044129E9F2FE10D184B0DD98517875B2AFDBBEF26B05B7C6425520212"
+  },
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\DarkEditor\\DarkEditorStyle.res",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\DarkEditor\\DarkEditorStyle.res",
+    "SHA256": "5117722E9570F60652AB9177D0E55493443BE3D7A15AE6F23177ED6D3BD88BCE",
+    "IntegratedSHA256": "5117722E9570F60652AB9177D0E55493443BE3D7A15AE6F23177ED6D3BD88BCE"
+  },
+  {
+    "Source": "V:\\DelphiProg\\SYNC_Graph\\Source\\Lib\\UI\\DarkEditor\\WindowsModernDark.vsf",
+    "Destination": "V:\\DelphiProg\\SYNC_Typewriter\\Source\\Lib\\UI\\DarkEditor\\WindowsModernDark.vsf",
+    "SHA256": "BD3FF017FB975067BEB9790BCC3B10FAC89C39070A19BA7DF438013FBE78156D",
+    "IntegratedSHA256": "BD3FF017FB975067BEB9790BCC3B10FAC89C39070A19BA7DF438013FBE78156D"
+  }
+]

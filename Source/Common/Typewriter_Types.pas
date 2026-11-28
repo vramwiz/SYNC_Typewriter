@@ -9,7 +9,7 @@ interface
 uses System.SysUtils, AviUtl2FilterTypes;
 
 const
-  TW_VERSION = '1.0.0';
+  TW_VERSION = '1.0.1';
   TW_MAX_TEXT = 16384;
   TW_MAX_PIXELS = 33554432;
 
@@ -101,7 +101,8 @@ end;
 function DefaultTypewriterSettings: TTypewriterSettings;
 begin
   Result := Default(TTypewriterSettings);
-  Result.Text := '言葉を、一文字ずつ。'+sLineBreak+'新しい物語が始まる。';
+  Result.Text := '[言葉](ことば)を、[一文字](ひともじ)ずつ。'+sLineBreak+
+    '[新](あたら)しい[物語](ものがたり)が[始](はじ)まる。';
   Result.Font := DefaultFontSettings;
   Result.Ruby.Font:=Result.Font; Result.Ruby.Font.Size:=26;
   Result.Ruby.Font.LetterSpacing:=0; Result.Ruby.Font.LineSpacing:=0;

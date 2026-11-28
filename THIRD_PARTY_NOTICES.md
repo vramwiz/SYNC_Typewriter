@@ -28,6 +28,12 @@
 - 本プロジェクトではメモリストリーム入力を追加し、未使用の代入2か所を除去しました。復号方式は変更していません。詳細は [変更記録](ThirdParty/MP3Decoder/TYPEWRITER_CHANGES.md)。
 - 上流: [minimp3](https://github.com/lieff/minimp3)、[CC0ライセンス](https://github.com/lieff/minimp3/blob/master/LICENSE)。
 
+## フォント設定のUI部品
+
+独自横型スライダー、ダークコンボ、暗色テーマの補助コードは同階層のSYNC_Graphからコピーしました。スライダーはMapRaku由来の部品です。出典・元のハッシュ・本プロジェクトでの変更は、ソース内のThirdParty/UIControlsに記録しています。
+
+Windows Modern DarkはDelphi付属のVCLスタイルをAUF2へ内蔵して使用します。
+
 ## 効果音素材
 
 `Sounds/typewriter_key.mp3` と `Sounds/typewriter_return.mp3` はユーザーが専用AIで作成・提供した効果音です。元ファイルを保持し、使用区間の抽出と短い端点フェードをPCM上で行います。これらの音声素材をMP3デコーダーのCC0素材と扱うことはしません。

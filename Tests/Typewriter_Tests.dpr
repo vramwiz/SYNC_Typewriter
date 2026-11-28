@@ -327,10 +327,9 @@ var S: TTypewriterSettings; A,B,FinalFrame: TTypewriterPixels; I: Integer;
 begin
   S:=DefaultTypewriterSettings; S.Text:='ABCD'; S.PrintScale:=800; S.FinalScale:=100;
   S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0; S.Transition:=0; Configure(S);
-  A:=Render(0.4-1E-7); B:=Render(0.4);
-  for I:=0 to High(A) do if A[I].A>0 then
-    Check(B[I].A>=A[I].A,'No camera jump at final character');
-  Check(not Same(B,Render(0.8)),'Legacy zero setting now transitions automatically');
+  B:=Render(0.4); A:=Render(0.8999);
+  Check(Same(A,B),'Final character is held before automatic transition');
+  Check(not Same(B,Render(1.3)),'Legacy zero setting now transitions automatically after hold');
   FinalFrame:=Render(20); Check(not Same(B,FinalFrame),'Auto zoom reaches final view');
   Render(0.8); Check(Same(B,Render(0.4)),'Completion reverse seek matches');
   S.Text:='AB'+sLineBreak; Configure(S);
@@ -338,8 +337,61 @@ begin
   S.Text:='最後の一文字から'+sLineBreak+'文章全体へ。'; S.Strike:=smSimple; Configure(S);
   // 実AUF2の完成前後を比較できる静止画も残す。
   Timeline:=TTypewriterTimeline.Create;
-  try Timeline.Configure(S); FinishTime:=Timeline.Duration finally Timeline.Free end;
+  try Timeline.Configure(S); FinishTime:=Timeline.CompletionStart finally Timeline.Free end;
   for I:=0 to 4 do SavePNG(Render(FinishTime+I*0.5),Obj.Width,Obj.Height,Format('completion_%.2d.png',[I]));
+end;
+
+procedure TestCompletionHold;
+var S,Reference: TTypewriterSettings; Mode: TCompletionMode; Display: TDisplayMode;
+  Timeline: TTypewriterTimeline; DoneTime,StartTime: Double; I: Integer;
+  A,B,FinalFrame: TTypewriterPixels;
+begin
+  SizeFrame(400,256); Timeline:=TTypewriterTimeline.Create;
+  try
+    for Mode:=Low(Mode) to High(Mode) do for Display:=Low(Display) to High(Display) do
+    begin
+      S:=DefaultTypewriterSettings; S.Text:='[最後](さいご)の字'; S.Font.Size:=48; S.Ruby.Font.Size:=18;
+      S.Completion:=Mode; S.Display:=Display; S.PrintScale:=278; S.FinalScale:=60; S.Transition:=0.6;
+      S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+      if Display=dmMachine then begin S.R:=30; S.G:=30; S.B:=30 end;
+      Timeline.Configure(S); DoneTime:=Timeline.Duration; StartTime:=Timeline.CompletionStart;
+      Check(Abs(StartTime-DoneTime-0.5)<1E-9,'Completion waits half a second without changing print time');
+      // 印字が続く同じ文章を基準に、最後の文字への通常の追従とルビを確認する。
+      Reference:=S; Reference.Text:=S.Text+'X'; Configure(Reference); B:=Render(DoneTime);
+      Configure(S); A:=Render(DoneTime);
+      if (Display=dmText) and not Same(A,B) then
+      begin
+        SavePNG(A,Obj.Width,Obj.Height,'hold_actual.png'); SavePNG(B,Obj.Width,Obj.Height,'hold_expected.png');
+      end;
+      // 本体表示は追記したXの分だけ用紙の幅も変わるため、全文字の画素比較は文字のみで行う。
+      if Display=dmText then
+        Check(Same(A,B),Format('Final character remains visible with the normal typing camera (mode=%d)',[Ord(Mode)]));
+      for I:=1 to 3 do
+        Check(Same(A,Render(DoneTime+I*0.4999/3)),'Completion effect starts during the final-character hold');
+      if Mode in [cmSmooth,cmFade] then
+        Check(Same(A,Render(StartTime)),'Smooth or fade start loses the held final character');
+      if Mode=cmCut then Check(Same(Render(StartTime),Render(20)),'Cut does not switch at the end of hold');
+      B:=Render(StartTime+0.3); Check(not Same(A,B),'Completion effect did not start after hold');
+      if Mode in [cmSmooth,cmCut,cmFade] then
+      begin
+        SavePNG(A,Obj.Width,Obj.Height,Format('hold_%d_%d.png',[Ord(Mode),Ord(Display)]));
+        SavePNG(B,Obj.Width,Obj.Height,Format('after_hold_%d_%d.png',[Ord(Mode),Ord(Display)]));
+      end;
+      FinalFrame:=Render(20); Check(Same(FinalFrame,Render(StartTime+0.6+1E-7)),'Hold changed the effect duration or final frame');
+      Check(Same(A,Render(DoneTime+0.25)),'Reverse seek does not reproduce the held final character');
+    end;
+    for I:=0 to 2 do
+    begin
+      S:=DefaultTypewriterSettings; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
+      S.Text:='A'+sLineBreak+sLineBreak; if I=1 then S.NewlineMode:=nmNone;
+      if I=2 then begin S.Text:='[一文字](ひともじ)'; S.Follow:=False end;
+      Timeline.Configure(S); DoneTime:=Timeline.Duration;
+      Reference:=S; Reference.Text:=S.Text+'X'; Configure(Reference); B:=Render(DoneTime);
+      Configure(S); A:=Render(DoneTime);
+      if S.Follow then Check(Same(A,B),'Hold loses trailing-newline placement');
+      Check(Same(A,Render(DoneTime+0.4999)),'Trailing newlines or follow OFF skip the final-character hold');
+    end;
+  finally Timeline.Free; SizeFrame(1280,720) end;
 end;
 
 procedure TestTimeline;
@@ -349,6 +401,7 @@ begin
   try
     S:=DefaultTypewriterSettings; S.Text:='日A'+sLineBreak+'本！'; T.Configure(S);
     Check(Abs(T.Duration-0.9)<1E-9,'Fixed duration (not object length)');
+    Check(Abs(T.CompletionStart-1.4)<1E-9,'Completion hold does not extend the print timeline');
     Check(T.PrintedCount(0.099)=0,'Before first character'); Check(T.PrintedCount(0.1)=1,'First boundary');
     Check(T.PrintedCount(0.2)=2,'Second boundary'); Check(T.PrintedCount(0.799)=2,'Newline pause');
     Check(T.PrintedCount(0.8)=3,'New line first character'); Check(T.PrintedCount(0.9)=4,'Completion');
@@ -372,7 +425,9 @@ begin
       (T.PrintedCount(0.1)=1) and (T.PrintedCount(0.2)=2),'Leading consecutive and trailing newlines consume no time');
     S.Text:=sLineBreak+sLineBreak; T.Configure(S);
     Check((T.Duration=0) and (T.LastCompleted(0)=1),'Only newlines finish immediately in none mode');
+    Check(T.CompletionStart=0,'Newlines alone do not add a completion hold');
     S.Text:=''; T.Configure(S); Check((T.Duration=0) and (T.PrintedCount(5)=0),'Empty timeline');
+    Check(T.CompletionStart=0,'Empty text does not add a completion hold');
     E:=TextElements('か'+#$3099+'カナ漢字！A'+#$D842#$DFB7+#13#10+#13+'x');
     Check((Length(E)=11) and (E[0]='か'+#$3099) and (Length(E[7])=2) and (E[8]=#10),'Unicode elements');
     F:=DefaultFontSettings; F.Bold:=True; F.Italic:=True; F.LetterSpacing:=1.25; F.LineSpacing:=31.5;
@@ -642,7 +697,7 @@ begin
     S.Transition:=1; S.X:=60; S.Y:=-30; S.StartX:=-240; S.StartY:=180;
     if Display=dmMachine then begin S.R:=30; S.G:=30; S.B:=30 end;
     Timeline:=TTypewriterTimeline.Create;
-    try Timeline.Configure(S); DoneTime:=Timeline.Duration finally Timeline.Free end;
+    try Timeline.Configure(S); DoneTime:=Timeline.CompletionStart finally Timeline.Free end;
     Configure(S); FinalFrame:=Render(20); BeforeFrame:=Render(DoneTime-0.0001); Sound:=RenderAudio(0,48000);
     S.Completion:=Mode; Configure(S);
     Check(Same(BeforeFrame,Render(DoneTime-0.0001)),'New completion effects do not alter typing');
@@ -724,7 +779,7 @@ begin
     S.X:=40; S.Y:=-15; S.Transition:=1; S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
     if Display=dmMachine then begin S.R:=30; S.G:=30; S.B:=30 end;
     Timeline:=TTypewriterTimeline.Create;
-    try Timeline.Configure(S); DoneTime:=Timeline.Duration finally Timeline.Free end;
+    try Timeline.Configure(S); DoneTime:=Timeline.CompletionStart finally Timeline.Free end;
     Configure(S); FinalFrame:=Render(20); BeforeFrame:=Render(DoneTime-1E-7); Sound:=RenderAudio(0,48000);
     S.Completion:=Mode; Configure(S);
     Check(Same(BeforeFrame,Render(DoneTime-1E-7)),'Adopted effects leave typing unchanged');
@@ -798,7 +853,7 @@ begin
   SavePNG(Render(10),Obj.Width,Obj.Height,'ruby_font.png');
   S:=DefaultTypewriterSettings; S.Text:='[日本海](にほんかい)の[物語](ものがたり)';
   Timeline:=TTypewriterTimeline.Create;
-  try Timeline.Configure(S); DoneTime:=Timeline.Duration finally Timeline.Free end;
+  try Timeline.Configure(S); DoneTime:=Timeline.CompletionStart finally Timeline.Free end;
   S.Strike:=smNone; S.Wear:=0; S.Misalignment:=0;
   S.FinalScale:=65; S.Transition:=1; S.X:=123; S.Y:=-46;
   for Display:=Low(Display) to High(Display) do
@@ -1037,7 +1092,7 @@ begin
   S:=DefaultTypewriterSettings; S.Text:='時を刻む。'+sLineBreak+'TYPEWRITER';
   S.PrintScale:=170; S.FinalScale:=85; S.Transition:=0.8; S.Strike:=smSimple; Configure(S);
   SavePNG(Render(0.33),Obj.Width,Obj.Height,'text_simple.png');
-  A:=Render(2.1); B:=Render(2.5); C:=Render(3.5); Check(not Same(A,B) and not Same(B,C),'Smooth zoom transition');
+  A:=Render(2.6); B:=Render(3.0); C:=Render(4.0); Check(not Same(A,B) and not Same(B,C),'Smooth zoom transition after hold');
   SavePNG(B,Obj.Width,Obj.Height,'text_transition.png');
   D:=Render(8); Check(Same(C,D),'Transition holds final');
   S.Display:=dmMachine; S.PrintScale:=65; S.FinalScale:=65; S.Transition:=0;
@@ -1240,11 +1295,43 @@ end;
 procedure UITick(Wnd: HWND; Msg: UINT; ID: UINT_PTR; Time: DWORD); stdcall;
 var Dialog,OK,Control: HWND; R: TRect; Bitmap: TBitmap; PNG: TPngImage;
   function FontControl(Base,Offset: Integer): HWND;
-  begin Result:=GetDlgItem(GetDlgItem(Dialog,Base),Base+Offset); Check(Result<>0,'Font control ID') end;
+  var Group,W: HWND; Name: array[0..127] of Char;
+  begin
+    if Base=1000 then Group:=FindChildByText(Dialog,'メインのフォント')
+    else Group:=FindChildByText(Dialog,'ルビのフォント');
+    Result:=GetDlgItem(Group,Base+Offset);
+    if Offset=1 then
+    begin
+      Result:=0;
+      W:=GetWindow(Group,GW_CHILD);
+      while W<>0 do
+      begin
+        GetClassName(W,Name,Length(Name));
+        if string(Name)='TDarkComboBox' then begin Result:=W; Break end;
+        W:=GetWindow(W,GW_HWNDNEXT);
+      end;
+    end;
+    Check(Result<>0,'Font control ID');
+  end;
   procedure SetFontText(Base,Offset: Integer; const Value: string);
+  var I,Delta: Integer; Buffer: array[0..127] of Char;
   begin
     Control:=FontControl(Base,Offset);
-    SendMessage(Control,WM_SETTEXT,0,LPARAM(PChar(Value)));
+    if Offset=1 then
+    begin
+      I:=SendMessage(Control,CB_FINDSTRINGEXACT,WPARAM(-1),LPARAM(PChar(Value)));
+      Check(I>=0,'Test font installed'); SendMessage(Control,CB_SETCURSEL,I,0);
+      SendMessage(GetParent(Control),WM_COMMAND,WPARAM(GetDlgCtrlID(Control) or (CBN_SELCHANGE shl 16)),LPARAM(Control));
+    end
+    else
+    begin
+      GetWindowText(Control,Buffer,Length(Buffer));
+      Delta:=Round(StrToFloat(Value)*10)-Round(StrToFloat(string(Buffer))*10);
+      for I:=1 to Abs(Delta) div 10 do
+        if Delta>0 then SendMessage(Control,WM_KEYDOWN,VK_PRIOR,0) else SendMessage(Control,WM_KEYDOWN,VK_NEXT,0);
+      for I:=1 to Abs(Delta) mod 10 do
+        if Delta>0 then SendMessage(Control,WM_KEYDOWN,VK_RIGHT,0) else SendMessage(Control,WM_KEYDOWN,VK_LEFT,0);
+    end;
   end;
 begin
   Dialog:=0;
@@ -1259,7 +1346,7 @@ begin
       SendMessage(FontControl(1000,5),BM_CLICK,0,0); SendMessage(FontControl(1000,6),BM_CLICK,0,0);
       SetFontText(1000,1,'ＭＳ ゴシック'); SetFontText(1000,2,'80');
       SetFontText(1000,3,'6'); SetFontText(1000,4,'26');
-      SetFontText(2000,1,'Yu Mincho'); SetFontText(2000,2,'32'); SetFontText(2000,3,'1.5');
+      SetFontText(2000,1,'游明朝'); SetFontText(2000,2,'32'); SetFontText(2000,3,'1.5');
       SendMessage(FontControl(2000,5),BM_CLICK,0,0); Inc(UIStage);
     end
     else if UIStage=1 then
@@ -1288,7 +1375,7 @@ begin
   ReadTypographyJSON(string(UIValue),S); F:=S.Font;
   Check(F.Bold and F.Italic and (F.Name='ＭＳ ゴシック') and (F.Size=80) and
     (F.LetterSpacing=6) and (F.LineSpacing=26),'Font UI changed all six controls');
-  Check((S.Ruby.Font.Name='Yu Mincho') and (S.Ruby.Font.Size=32) and (S.Ruby.Font.LetterSpacing=1.5) and
+  Check((S.Ruby.Font.Name='游明朝') and (S.Ruby.Font.Size=32) and (S.Ruby.Font.LetterSpacing=1.5) and
     S.Ruby.Font.Bold and not S.Ruby.Font.Italic,'Ruby font edited independently');
   Initial:=UIValue; UICancel:=True; UITicks:=0;
   UITimer:=SetTimer(0,0,40,@UITick);
@@ -1332,12 +1419,13 @@ begin
 end;
 
 var Module: HMODULE; GetTable: TGetTable; Init: TInitialize; Required: TRequired; Uninit: TUninitialize;
-  ExitStatus: Integer; OriginalUserData: Pointer;
+  ExitStatus: Integer; OriginalUserData: Pointer; CompletionOnly: Boolean;
 begin
   ExitStatus:=0; Module:=0;
   try
     if ParamCount<2 then raise Exception.Create('Usage: Typewriter_Tests.exe Plugin.auf2 OutputDirectory [--demo]');
     OutputDirectory:=ExpandFileName(ParamStr(2)); ForceDirectories(OutputDirectory);
+    CompletionOnly:=(ParamCount>=3) and (ParamStr(3)='--completion-only');
     Module:=LoadLibrary(PChar(ExpandFileName(ParamStr(1)))); if Module=0 then RaiseLastOSError;
     GetTable:=TGetTable(GetProcAddress(Module,'GetFilterPluginTable'));
     Init:=TInitialize(GetProcAddress(Module,'InitializePlugin')); Required:=TRequired(GetProcAddress(Module,'RequiredVersion'));
@@ -1346,7 +1434,9 @@ begin
     Check(Required=2011600,'Minimum host version'); Check(Init(2011500)=0,'Version gate'); Check(Init(2011600)=1,'Initialize');
     Table:=GetTable; Check(Table<>nil,'Filter table'); Check(Table^.Flag=27,'Video/audio/filter/userdata flags');
     Check((string(Table^.Name)='タイプライター演出') and (string(Table^.Label_)='SYNC'),'Plugin name/group');
-    Bind; TestTimeline; TestCompletionCamera; TestRubySyntax; TestRubyLayout; TestRubyPlacementRanges; TestCenterZoomCamera; TestMoveCamera; TestEffectMath; TestMP3Sources(Module);
+    Bind; TestTimeline; TestCompletionCamera; TestCenterZoomCamera; TestMoveCamera; TestEffectMath;
+    if not CompletionOnly then
+    begin TestRubySyntax; TestRubyLayout; TestRubyPlacementRanges; TestMP3Sources(Module) end;
     FillChar(Video,SizeOf(Video),0); FillChar(Audio,SizeOf(Audio),0); FillChar(Obj,SizeOf(Obj),0);
     FillChar(AudioObj,SizeOf(AudioObj),0); FillChar(Scene,SizeOf(Scene),0);
     Scene.Rate:=30; Scene.Scale:=1; Scene.SampleRate:=48000; SizeFrame(1280,720);
@@ -1355,7 +1445,12 @@ begin
     Audio.Scene:=@Scene; Audio.Object_:=@AudioObj; Audio.GetSampleData:=GetSamples; Audio.SetSampleData:=SetSamples;
     AudioObj.ChannelNum:=2; Audio.UserData:=Video.UserData;
     try
-      TestRubyFollowVideo; TestNewlineModes; TestNewlineAudio; TestZeroDelayNewlineVideo; TestVideo; TestCompletionVideo; TestAudio; TestSourceAudio; TestRubyVideoAndAudio; TestRubyPlacementVideo; TestAdditionalCompletionVideo; TestAdoptedEffects; TestConcurrent; TestFontUI;
+      TestCompletionHold; TestCompletionVideo; TestRubyVideoAndAudio; TestAdditionalCompletionVideo; TestAdoptedEffects;
+      if not CompletionOnly then
+      begin
+        TestRubyFollowVideo; TestNewlineModes; TestNewlineAudio; TestZeroDelayNewlineVideo; TestVideo;
+        TestAudio; TestSourceAudio; TestRubyPlacementVideo; TestConcurrent; TestFontUI;
+      end;
       OriginalUserData:=Video.UserData; Video.UserData:=Table^.Func_Create(2);
       try Check(Same(Render(10),Render(10)),'Second instance') finally Table^.Func_Destroy(2,Video.UserData); Video.UserData:=OriginalUserData end;
       if (ParamCount>=3) and (ParamStr(3)='--demo') then MakeDemo;

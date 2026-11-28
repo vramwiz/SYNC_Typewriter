@@ -8,6 +8,8 @@ interface
 
 uses Typewriter_Types, Typewriter_Text;
 
+const TYPEWRITER_COMPLETION_HOLD = 0.5;
+
 type
   TPrintEvent = record
     Element: string;
@@ -22,6 +24,7 @@ type
     FEvents: TArray<TPrintEvent>;
     FDocument: TTypewriterDocument;
     FReady: Boolean;
+    function GetCompletionStart: Double;
   public
     // 所有するイベント配列を必要時だけ再構築する。空白も印字間隔を消費する。
     procedure Configure(const S: TTypewriterSettings);
@@ -30,11 +33,20 @@ type
     property Events: TArray<TPrintEvent> read FEvents;
     property Document: TTypewriterDocument read FDocument;
     property Duration: Double read FDuration;
+    property CompletionStart: Double read GetCompletionStart;
   end;
 
 implementation
 
 uses System.Math;
+
+function TTypewriterTimeline.GetCompletionStart: Double;
+begin
+  Result:=FDuration;
+  // 印字時計へ待ち時間を足さず、完成演出の開始だけを遅らせる。
+  if (Length(FEvents)>0) and (FEvents[High(FEvents)].CharacterIndex>=0) then
+    Result:=Result+TYPEWRITER_COMPLETION_HOLD;
+end;
 
 procedure TTypewriterTimeline.Configure(const S: TTypewriterSettings);
 var Elements: TArray<string>; I, Index: Integer; P, N, T: Double; E: TPrintEvent;
