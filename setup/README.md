@@ -25,7 +25,7 @@ SYNC_Typewriter/
   SYNC_Typewriter.auf2
   README.md
   LICENSE
-  THIRD_PARTY_NOTICES.md
+  COMPONENT_NOTICES.md
   ThirdParty/
     LICENSE.AviUtl2-SDK.txt
     MP3Decoder/

@@ -135,4 +135,4 @@ AviUtl2向けのプラグインです。日本語・英数字・記号を一文�
 
 フォントは利用環境に依存します。未インストールのフォントや収録外文字はWindowsによる代替表示になります。縦書き・自動折返し・複雑な多言語組版・カラー絵文字は対象外です。長文・高解像度での速度は環境に依存します。
 
-ライセンスはGPL-3.0-only。SDK由来部分のMIT表記も保持しています。[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+ライセンスはGPL-3.0-only。Delphi用の共通SDKは自作です。公式SDKの参照資料とMP3デコーダーの外部由来部分の表記は保持しています。[COMPONENT_NOTICES.md](COMPONENT_NOTICES.md) を参照してください。

@@ -7,7 +7,7 @@
 ## AviUtl ExEdit2 Plugin SDK
 
 - Copyright (c) 2025 Kenkun / MIT License
-- 型定義、コールバックABIおよび `ThirdParty/SDKReference` の公式ヘッダー・サンプル・履歴に適用します。
+- 公式配布物として保存した `ThirdParty/SDKReference` のヘッダー・サンプル・履歴に適用します。Delphi用の共通SDKは自作です。
 - 全文: [ThirdParty/LICENSE.AviUtl2-SDK.txt](ThirdParty/LICENSE.AviUtl2-SDK.txt)
 - 公式配布元: [AviUtlのお部屋](https://spring-fragrance.mints.ne.jp/aviutl/)
 

@@ -122,7 +122,7 @@ try {
         $pluginName = $tempPlugin
         'README.md' = $tempReadme
         'LICENSE' = Join-Path $projectDir 'LICENSE'
-        'THIRD_PARTY_NOTICES.md' = $tempNotices
+        'COMPONENT_NOTICES.md' = $tempNotices
         'ThirdParty/LICENSE.AviUtl2-SDK.txt' = Join-Path $projectDir 'ThirdParty\LICENSE.AviUtl2-SDK.txt'
         'ThirdParty/MP3Decoder/LICENSE.md' = Join-Path $projectDir 'ThirdParty\MP3Decoder\LICENSE.md'
         'ThirdParty/MP3Decoder/LICENSE.minimp3.txt' = Join-Path $projectDir 'ThirdParty\MP3Decoder\LICENSE.minimp3.txt'
@@ -131,7 +131,7 @@ try {
         'Sample/ruby_completion_demo.gif' = Join-Path $projectDir 'Sample\ruby_completion_demo.gif'
     }
     # 開発用と配布用で同じライセンス配置を使用する。
-    $notices = [IO.File]::ReadAllText((Join-Path $projectDir 'THIRD_PARTY_NOTICES.md'))
+    $notices = [IO.File]::ReadAllText((Join-Path $projectDir 'COMPONENT_NOTICES.md'))
     [IO.File]::WriteAllText($tempNotices, $notices, [Text.UTF8Encoding]::new($false))
     # 利用者向けREADMEと比較GIFを同梱し、配布ZIP内でも相対リンクを維持する。
     $readme = [IO.File]::ReadAllText((Join-Path $projectDir 'README.md'))
